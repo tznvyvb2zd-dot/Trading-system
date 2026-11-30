@@ -1,0 +1,50 @@
+[
+ {
+  "seed": 0,
+  "epoch": 0,
+  "val_loss": 0.69515,
+  "val_auc": 0.5234,
+  "secs": 550
+ },
+ {
+  "seed": 0,
+  "epoch": 1,
+  "val_loss": 0.71459,
+  "val_auc": 0.4953,
+  "secs": 561
+ },
+ {
+  "seed": 0,
+  "epoch": 2,
+  "val_loss": 0.69762,
+  "val_auc": 0.5211,
+  "secs": 561
+ },
+ {
+  "seed": 1,
+  "epoch": 0,
+  "val_loss": 0.74666,
+  "val_auc": 0.5144,
+  "secs": 559
+ },
+ {
+  "seed": 1,
+  "epoch": 1,
+  "val_loss": 0.71076,
+  "val_auc": 0.4917,
+  "secs": 553
+ },
+ {
+  "seed": 1,
+  "epoch": 2,
+  "val_loss": 0.70015,
+  "val_auc": 0.5119,
+  "secs": 554
+ },
+ {
+  "test_auc_2016_on": 0.4985,
+  "n_test": 155675,
+  "n_models": 2,
+  "minutes": 70.4
+ }
+]

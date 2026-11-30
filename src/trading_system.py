@@ -153,7 +153,9 @@ def market_data():
         time.sleep(10 * (attempt + 1))
     if missing:
         raise RuntimeError(f"benchmark prices missing from Yahoo: {missing}")   # fail loudly rather than publish blanks
-    dates = b[MARKET].dropna().index
+    # a trading day counts if ANY benchmark fund has a price (one fund's Yahoo feed is sometimes a day late);
+    # main() still drops a day if fewer than half the stocks have prices for it
+    dates = b[list(dict.fromkeys([MARKET] + list(BENCHMARKS.values())))].dropna(how="all").index
     if AS_OF:
         dates = dates[dates <= pd.Timestamp(AS_OF)]
     else:

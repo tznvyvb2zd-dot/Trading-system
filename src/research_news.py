@@ -12,10 +12,15 @@ N_SHARDS = 4
 OUT = ROOT / "research" / "news"
 
 
+DEADLINE = float("inf")
+
+
 def fetch(query, mode, start="20170101000000"):
     end = pd.Timestamp.utcnow().strftime("%Y%m%d000000")
     wait = 20
     for attempt in range(7):
+        if time.time() > DEADLINE:                                # hard stop: never run past the job's time limit
+            return None
         try:
             r = requests.get(API, params={"query": query, "mode": mode, "format": "json", "startdatetime": start,
                                           "enddatetime": end, "timelinesmooth": 0}, timeout=120)
@@ -27,7 +32,7 @@ def fetch(query, mode, start="20170101000000"):
                 return pd.Series(d["value"].values, index=pd.to_datetime(d["date"].str[:8]), dtype=float)
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(wait); wait = min(wait * 2, 300)
+        time.sleep(max(0, min(wait, DEADLINE - time.time()))); wait = min(wait * 2, 300)
     return None
 
 
@@ -38,11 +43,13 @@ def collect(shard, n=N_SHARDS):
     path = OUT / f"news_{shard}.csv.gz"
     rows = [pd.read_csv(path, parse_dates=["date"])] if path.exists() else []        # resume
     done = set(rows[0].ticker) if rows else set()
+    global DEADLINE
     failed, t0 = [], time.time()
+    DEADLINE = t0 + 80 * 60
     for i, (t, query) in enumerate(zip(q.ticker, q["query"])):
         if t in done:
             continue
-        if time.time() - t0 > 85 * 60:                            # stop cleanly before GitHub's time limit
+        if time.time() > DEADLINE:                            # stop cleanly before GitHub's time limit
             print(f"[{shard}] time budget used; resuming next run", flush=True)
             break
         tone = fetch(query, "timelinetone"); time.sleep(8)

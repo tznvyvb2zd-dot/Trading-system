@@ -1,126 +1,126 @@
 {
   "market": "UK (FTSE 350)",
-  "generated_at_utc": "2026-12-01 10:14",
-  "market_date": "2026-11-30",
+  "generated_at_utc": "2026-12-02 17:03",
+  "market_date": "2026-12-02",
   "model": "LightGBM ranked",
   "buffer_rank": 50,
   "paper": {
     "start_date": "2026-11-17",
     "start_value_gbp": 100.0,
-    "value_gbp": 96.73,
+    "value_gbp": 97.61,
     "cash_gbp": 0.0,
-    "return_since_start": -0.0327,
+    "return_since_start": -0.0239,
     "benchmarks": {
       "FTSE 100 tracker": {
-        "value_gbp": 100.12,
-        "return_since_start": 0.0012
+        "value_gbp": 102.2,
+        "return_since_start": 0.022
       },
       "FTSE 250 tracker": {
-        "value_gbp": 99.11,
-        "return_since_start": -0.0089
+        "value_gbp": 99.58,
+        "return_since_start": -0.0042
       }
     },
-    "day_change": 0.0001
+    "day_change": 0.0091
   },
   "holdings": [
     {
       "ticker": "BGEO.L",
       "sector": "Banks",
-      "value_gbp": 8.36,
+      "value_gbp": 8.53,
       "rank_today": 1,
-      "return_since_entry": 0.0033,
+      "return_since_entry": 0.0233,
       "entry_date": "2026-11-26",
-      "price_gbp": 120.5,
+      "price_gbp": 122.9,
       "shares": 0.0694
-    },
-    {
-      "ticker": "HSBA.L",
-      "sector": "Banks",
-      "value_gbp": 9.49,
-      "rank_today": 5,
-      "return_since_entry": -0.0458,
-      "entry_date": "2026-11-17",
-      "price_gbp": 12.594,
-      "shares": 0.7532
     },
     {
       "ticker": "MNTN.L",
       "sector": "Investment Trusts",
-      "value_gbp": 9.89,
-      "rank_today": 8,
-      "return_since_entry": -0.0047,
+      "value_gbp": 9.8,
+      "rank_today": 7,
+      "return_since_entry": -0.0142,
       "entry_date": "2026-11-17",
-      "price_gbp": 2.1,
+      "price_gbp": 2.08,
       "shares": 4.7111
+    },
+    {
+      "ticker": "HSBA.L",
+      "sector": "Banks",
+      "value_gbp": 9.74,
+      "rank_today": 9,
+      "return_since_entry": -0.0203,
+      "entry_date": "2026-11-17",
+      "price_gbp": 12.93,
+      "shares": 0.7532
     },
     {
       "ticker": "GLEN.L",
       "sector": "Industrial Metals and Mining",
-      "value_gbp": 9.47,
-      "rank_today": 24,
-      "return_since_entry": -0.0478,
+      "value_gbp": 9.83,
+      "rank_today": 57,
+      "return_since_entry": -0.0116,
       "entry_date": "2026-11-17",
-      "price_gbp": 4.6795,
+      "price_gbp": 4.8575,
       "shares": 2.0227
     },
     {
       "ticker": "PTEC.L",
       "sector": "Software & Computer Services",
-      "value_gbp": 10.08,
-      "rank_today": 32,
-      "return_since_entry": 0.0142,
+      "value_gbp": 9.97,
+      "rank_today": 93,
+      "return_since_entry": 0.0028,
       "entry_date": "2026-11-17",
-      "price_gbp": 3.566,
+      "price_gbp": 3.526,
       "shares": 2.8272
     },
     {
       "ticker": "HANA.L",
       "sector": "Investment Trusts",
       "value_gbp": 9.88,
-      "rank_today": 84,
+      "rank_today": 118,
       "return_since_entry": -0.0062,
       "entry_date": "2026-11-17",
       "price_gbp": 3.2,
       "shares": 3.0871
     },
     {
+      "ticker": "MTO.L",
+      "sector": "Support Services",
+      "value_gbp": 10.05,
+      "rank_today": 152,
+      "return_since_entry": 0.0106,
+      "entry_date": "2026-11-17",
+      "price_gbp": 2.096,
+      "shares": 4.7928
+    },
+    {
       "ticker": "RIO.L",
       "sector": "Industrial Metals and Mining",
-      "value_gbp": 9.68,
-      "rank_today": 125,
-      "return_since_entry": -0.0263,
+      "value_gbp": 9.91,
+      "rank_today": 182,
+      "return_since_entry": -0.0031,
       "entry_date": "2026-11-17",
-      "price_gbp": 58.94,
+      "price_gbp": 60.34,
       "shares": 0.1642
     },
     {
       "ticker": "TATE.L",
       "sector": "Food Producers",
-      "value_gbp": 9.89,
-      "rank_today": 218,
-      "return_since_entry": -0.0053,
+      "value_gbp": 9.96,
+      "rank_today": 220,
+      "return_since_entry": 0.0018,
       "entry_date": "2026-11-17",
-      "price_gbp": 5.585,
+      "price_gbp": 5.625,
       "shares": 1.7703
-    },
-    {
-      "ticker": "MTO.L",
-      "sector": "Support Services",
-      "value_gbp": 10.04,
-      "rank_today": 253,
-      "return_since_entry": 0.0096,
-      "entry_date": "2026-11-17",
-      "price_gbp": 2.094,
-      "shares": 4.7928
     },
     {
       "ticker": "ROR.L",
       "sector": "Industrial Engineering",
       "value_gbp": 9.96,
-      "rank_today": 328,
-      "return_since_entry": 0.0024,
+      "rank_today": 266,
+      "return_since_entry": 0.002,
       "entry_date": "2026-11-17",
-      "price_gbp": 4.944,
+      "price_gbp": 4.942,
       "shares": 2.0155
     }
   ],
@@ -129,91 +129,91 @@
       "ticker": "BGEO.L",
       "rank": 1,
       "sector": "Banks",
-      "score": 0.5799
-    },
-    {
-      "ticker": "EMG.L",
-      "rank": 2,
-      "sector": "Investment Trusts",
-      "score": 0.5598
+      "score": 0.5773
     },
     {
       "ticker": "APN.L",
-      "rank": 3,
+      "rank": 2,
       "sector": "Food Producers",
-      "score": 0.5584
+      "score": 0.5618
     },
     {
-      "ticker": "SDLF.L",
-      "rank": 4,
-      "sector": "Life Insurance",
-      "score": 0.5534
-    },
-    {
-      "ticker": "HSBA.L",
-      "rank": 5,
-      "sector": "Banks",
-      "score": 0.5516
-    },
-    {
-      "ticker": "KLR.L",
-      "rank": 6,
-      "sector": "Construction & Materials",
-      "score": 0.5418
-    },
-    {
-      "ticker": "PAG.L",
-      "rank": 7,
-      "sector": "Financial Services",
-      "score": 0.5418
-    },
-    {
-      "ticker": "MNTN.L",
-      "rank": 8,
+      "ticker": "EMG.L",
+      "rank": 3,
       "sector": "Investment Trusts",
-      "score": 0.5403
+      "score": 0.5579
     },
     {
       "ticker": "CTY.L",
-      "rank": 9,
+      "rank": 4,
       "sector": "Investment Trusts",
-      "score": 0.5396
+      "score": 0.5555
     },
     {
-      "ticker": "ASHM.L",
-      "rank": 10,
+      "ticker": "PAG.L",
+      "rank": 5,
       "sector": "Financial Services",
-      "score": 0.538
+      "score": 0.5475
     },
     {
-      "ticker": "ZIG.L",
-      "rank": 11,
-      "sector": "Support Services",
-      "score": 0.538
+      "ticker": "SDLF.L",
+      "rank": 6,
+      "sector": "Life Insurance",
+      "score": 0.547
     },
     {
-      "ticker": "AAF.L",
-      "rank": 12,
-      "sector": "Telecommunications Service Providers",
-      "score": 0.5378
-    },
-    {
-      "ticker": "FEV.L",
-      "rank": 13,
+      "ticker": "MNTN.L",
+      "rank": 7,
       "sector": "Investment Trusts",
-      "score": 0.5374
-    },
-    {
-      "ticker": "BARC.L",
-      "rank": 14,
-      "sector": "Banks",
-      "score": 0.5363
+      "score": 0.5448
     },
     {
       "ticker": "HSL.L",
-      "rank": 15,
+      "rank": 8,
       "sector": "Investment Trusts",
-      "score": 0.536
+      "score": 0.5424
+    },
+    {
+      "ticker": "HSBA.L",
+      "rank": 9,
+      "sector": "Banks",
+      "score": 0.5415
+    },
+    {
+      "ticker": "PIN.L",
+      "rank": 10,
+      "sector": "Equity Investments",
+      "score": 0.5411
+    },
+    {
+      "ticker": "ATG.L",
+      "rank": 11,
+      "sector": "Software and Computer Services",
+      "score": 0.539
+    },
+    {
+      "ticker": "KLR.L",
+      "rank": 12,
+      "sector": "Construction & Materials",
+      "score": 0.5381
+    },
+    {
+      "ticker": "VOF.L",
+      "rank": 13,
+      "sector": "General Financial",
+      "score": 0.5378
+    },
+    {
+      "ticker": "JDW.L",
+      "rank": 14,
+      "sector": "Travel & Leisure",
+      "score": 0.5374
+    },
+    {
+      "ticker": "THRL.L",
+      "rank": 15,
+      "sector": "Real Estate Investment Trusts",
+      "score": 0.5372
     }
   ],
   "smooth_days": 10,
@@ -226,12 +226,12 @@
       {
         "keep": "ROR.L",
         "instead_of": "APN.L",
-        "expected_gain": 0.0049
+        "expected_gain": 0.004
       },
       {
-        "keep": "MTO.L",
-        "instead_of": "SDLF.L",
-        "expected_gain": 0.0038
+        "keep": "TATE.L",
+        "instead_of": "PAG.L",
+        "expected_gain": 0.0032
       }
     ]
   },
@@ -262,7 +262,7 @@
     ]
   },
   "last_rebalance": "2026-11-18",
-  "next_rebalance_in_trading_days": 13,
+  "next_rebalance_in_trading_days": 11,
   "backtest": {
     "generated": "2026-11-18",
     "period": [
@@ -435,8 +435,8 @@
   "my_portfolio": {
     "amount_gbp": 85.59,
     "start_date": "2026-11-18",
-    "value_gbp": 84.29,
-    "return": -0.0152,
+    "value_gbp": 85.06,
+    "return": -0.0062,
     "tracking": true
   }
 }

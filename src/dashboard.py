@@ -88,6 +88,11 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
         "trades": [{"t": t["ticker"].replace(".L", ""), "a": t["action"], "c": t["change_gbp"], "why": t.get("why", "")}
                    for t in td["trades"]],
         "default": results.get("my_portfolio") or {"amount_gbp": 100, "start_date": results["paper"]["start_date"]},
+        "mk": results.get("markowitz"),
+        "bs": {"r": results.get("risk_free", 0.0375),
+               "stocks": [{"t": h["ticker"].replace(".L", ""), "px": h.get("price_gbp"),
+                           "vol": next((x["vol"] for x in ((results.get("markowitz") or {}).get("stocks") or [])
+                                        if x["t"] == h["ticker"]), 0.30)} for h in results["holdings"]]},
     }
     data_json = json.dumps(data).replace("</", "<\\/")
 
@@ -224,6 +229,30 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
   <div class="card"><div class="card-h">👀 Today's top 15 <span class="muted small">· 10-day smoothed</span></div>{watch}</div>
 </section>
 
+<section id="tab-tools" class="tab">
+  <div class="card"><div class="card-h">📐 Efficient frontier · your 10 holdings</div>
+    <div id="mkChart"></div>
+    <div id="mkTable"></div>
+    <p class="muted small">Markowitz on the last year of daily returns (shrunk covariance, each stock 2–25%). Uses <b>past</b> returns as
+    the forecast, which is why max-Sharpe weights jump around. <b>Backtest 2012–2023</b> (same model, Sharpe): equal 0.557 ·
+    min-volatility 0.560 (smoother: volatility 17.9%→16.4%, worst fall −41%→−36%) · max-Sharpe 0.540 · max-Sharpe with model
+    forecasts 0.528. None beat equal weights by the +0.10 bar, so the live system keeps equal weights.</p></div>
+  <div class="card"><div class="card-h">🧮 Black-Scholes option pricer</div>
+    <div class="form">
+      <label>Stock<select id="bsStock"></select></label>
+      <label>Share price £<input id="bsS" type="number" step="0.01"></label>
+      <label>Strike £<input id="bsK" type="number" step="0.01"></label>
+      <label>Days to expiry<input id="bsD" type="number" value="30"></label>
+      <label>Volatility %<input id="bsV" type="number" step="0.1"></label>
+      <label>Interest rate %<input id="bsR" type="number" step="0.05"></label>
+      <label>Dividend yield %<input id="bsQ" type="number" step="0.1" value="0"></label>
+    </div>
+    <div id="bsOut"></div>
+    <p class="muted small">European options, Black-Scholes-Merton. Volatility defaults to the stock's last-year volatility; rate
+    defaults to the Bank of England Bank Rate. Greeks: delta = £ change per £1 share move · gamma = delta change per £1 ·
+    vega = per 1 volatility point · theta = per day · rho = per 1% rate. A learning tool: it doesn't change the model's picks.</p></div>
+</section>
+
 <section id="tab-bt" class="tab">{verdict}{bt_html}
   <p class="muted small">⚠️ Paper trading and research only, not financial advice. Backtests overstate real results.
   Data: <a href="results.json">results.json</a> · <a href="{REPO}">GitHub</a></p>
@@ -233,10 +262,11 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
   <button class="active" data-tab="tab-me" role="tab"><span>💷</span>Portfolio</button>
   <button data-tab="tab-today" role="tab"><span>📅</span>Today</button>
   <button data-tab="tab-hold" role="tab"><span>📊</span>Holdings</button>
+  <button data-tab="tab-tools" role="tab"><span>🧮</span>Tools</button>
   <button data-tab="tab-bt" role="tab"><span>🧪</span>Backtest</button>
 </nav>
 <script type="application/json" id="D">{data_json}</script>
-<script>{js}</script></body></html>"""
+<script>{js}</script><script>{TOOLS_JS}</script></body></html>"""
 
 
 CSS = """
@@ -279,12 +309,19 @@ box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(79,140,255,.10)}
 .note{border-radius:14px;padding:12px 14px;font-size:13px;margin-bottom:12px;border:1px solid;line-height:1.5}
 .note.pos{background:rgba(47,210,122,.08);border-color:rgba(47,210,122,.3)}
 .note.neg{background:rgba(255,92,108,.07);border-color:rgba(255,92,108,.28)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
+.form input,.form select{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;
+padding:9px 10px;font-size:15px;width:100%}
+.bsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bsgrid div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.bsgrid b{display:block;font-size:20px;margin:2px 0 6px}.bsgrid span{font-size:12px;color:var(--muted);display:block}
 .kv-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .kv-row div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
 .kv-row span{display:block;font-size:11px}.kv-row b{font-size:13px;overflow-wrap:anywhere}
 .btn{display:block;text-align:center;text-decoration:none;color:#fff;font-weight:650;background:var(--acc);
 border-radius:14px;padding:13px;margin:6px 0 8px;box-shadow:0 8px 20px rgba(79,140,255,.25)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);
 background:rgba(14,19,29,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
 padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .tabbar button{background:none;border:0;color:var(--muted);font:600 11px Inter,system-ui,sans-serif;padding:6px 0;border-radius:12px;cursor:pointer}
@@ -368,5 +405,76 @@ function render(cfg){
 render(D.default);
 fetch('my_portfolio.json?ts=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.json() : null)
   .then(j => { if (j && j.amount_gbp) render(j); }).catch(() => {});
+})();
+"""
+
+
+TOOLS_JS = r"""
+(function(){
+const D = JSON.parse(document.getElementById('D').textContent);
+const C = {acc:'#4F8CFF', pos:'#2FD27A', warn:'#F5B941', line:'#1F2937', text:'#E6EAF2', muted:'#8B95A7'};
+const p1 = x => (x*100).toFixed(1) + '%';
+// ---------- efficient frontier
+const mk = D.mk;
+if (mk && window.Plotly) {
+  const fx = mk.frontier.map(p => p[0]*100), fy = mk.frontier.map(p => p[1]*100);
+  const pt = (o, name, color, sym) => ({x:[o.vol*100], y:[o.ret*100], mode:'markers', name, type:'scatter',
+     marker:{size:14, color, symbol:sym, line:{color:'#0B0F17', width:2}},
+     hovertemplate: name + '<br>volatility %{x:.1f}%<br>return %{y:.1f}%<br>Sharpe ' + o.sharpe.toFixed(2) + '<extra></extra>'});
+  Plotly.newPlot('mkChart', [
+    {x:fx, y:fy, mode:'lines', name:'Efficient frontier', line:{color:C.acc, width:2}, hovertemplate:'%{x:.1f}% vol · %{y:.1f}% return<extra></extra>'},
+    {x:mk.stocks.map(s => s.vol*100), y:mk.stocks.map(s => s.ret*100), mode:'markers+text', name:'Single stocks',
+     text:mk.stocks.map(s => s.t.replace('.L','')), textposition:'top center', textfont:{size:9, color:C.muted},
+     marker:{size:7, color:C.muted}, hovertemplate:'%{text}: %{x:.1f}% vol · %{y:.1f}% return<extra></extra>'},
+    pt(mk.equal, 'Your equal weights', C.text, 'circle'),
+    pt(mk.min_vol, 'Minimum volatility', C.pos, 'diamond'),
+    pt(mk.max_sharpe, 'Max Sharpe', C.warn, 'star')],
+    {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:C.text, size:11}, height:360,
+     margin:{l:52, r:10, t:10, b:48}, showlegend:true, legend:{orientation:'h', y:-0.2, font:{size:10}},
+     xaxis:{title:{text:'Volatility (yearly %)'}, gridcolor:C.line, zeroline:false},
+     yaxis:{title:{text:'Past return (yearly %)'}, gridcolor:C.line, zeroline:false}},
+    {displayModeBar:false, responsive:true});
+  const names = Object.keys(mk.equal.weights);
+  const row = n => '<tr><td><b>' + n.replace('.L','') + '</b></td><td>' + p1(mk.equal.weights[n]) + '</td><td>' +
+     p1(mk.min_vol.weights[n]) + '</td><td>' + p1(mk.max_sharpe.weights[n]) + '</td></tr>';
+  const sum = (o, l) => '<tr class="muted"><td>' + l + '</td><td>' + p1(mk.equal[o]) + '</td><td>' + p1(mk.min_vol[o]) +
+     '</td><td>' + p1(mk.max_sharpe[o]) + '</td></tr>';
+  document.getElementById('mkTable').innerHTML = '<div class="tw"><table class="tbl"><thead><tr><th>Stock</th><th>Equal</th><th>Min vol</th>' +
+     '<th>Max Sharpe</th></tr></thead><tbody>' + names.map(row).join('') + sum('vol', 'Volatility') + sum('ret', 'Past return') +
+     '<tr class="muted"><td>Sharpe</td><td>' + mk.equal.sharpe.toFixed(2) + '</td><td>' + mk.min_vol.sharpe.toFixed(2) +
+     '</td><td>' + mk.max_sharpe.sharpe.toFixed(2) + '</td></tr></tbody></table></div>';
+} else { document.getElementById('mkChart').innerHTML = '<p class="muted small">Appears after the next daily run.</p>'; }
+
+// ---------- Black-Scholes
+const N = x => { const t = 1/(1+0.3275911*Math.abs(x)/Math.SQRT2), y = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t
+   - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x/2); return 0.5*(1 + (x >= 0 ? y : -y)); };
+const n = x => Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);
+function bs(S, K, T, r, v, q){
+  if (!(S > 0 && K > 0 && T > 0 && v > 0)) return null;
+  const d1 = (Math.log(S/K) + (r - q + v*v/2)*T)/(v*Math.sqrt(T)), d2 = d1 - v*Math.sqrt(T), eq = Math.exp(-q*T), er = Math.exp(-r*T);
+  const g = eq*n(d1)/(S*v*Math.sqrt(T)), vega = S*eq*n(d1)*Math.sqrt(T)/100;
+  return {call:{p:S*eq*N(d1) - K*er*N(d2), d:eq*N(d1), g, vega,
+                th:(-S*eq*n(d1)*v/(2*Math.sqrt(T)) - r*K*er*N(d2) + q*S*eq*N(d1))/365, rho:K*T*er*N(d2)/100},
+          put:{p:K*er*N(-d2) - S*eq*N(-d1), d:-eq*N(-d1), g, vega,
+                th:(-S*eq*n(d1)*v/(2*Math.sqrt(T)) + r*K*er*N(-d2) - q*S*eq*N(-d1))/365, rho:-K*T*er*N(-d2)/100}};
+}
+const $ = id => document.getElementById(id);
+const sel = $('bsStock');
+(D.bs.stocks || []).forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = s.t; sel.appendChild(o); });
+function pick(){ const s = D.bs.stocks[+sel.value]; if (!s) return;
+  $('bsS').value = (s.px || 0).toFixed(2); $('bsK').value = (s.px || 0).toFixed(2); $('bsV').value = (s.vol*100).toFixed(1); calc(); }
+function calc(){
+  const res = bs(+$('bsS').value, +$('bsK').value, +$('bsD').value/365, +$('bsR').value/100, +$('bsV').value/100, +$('bsQ').value/100);
+  if (!res) { $('bsOut').innerHTML = '<p class="muted small">Enter positive numbers.</p>'; return; }
+  const f = (x, dp) => x.toFixed(dp);
+  const m = (x, dp) => (x < 0 ? '−£' : '£') + Math.abs(x).toFixed(dp);
+  const box = (lbl, o) => '<div><span>' + lbl + '</span><b>£' + f(o.p, 4) + '</b><span>delta ' + f(o.d, 3) + ' · gamma ' + f(o.g, 4) +
+     '</span><span>vega ' + m(o.vega, 4) + ' · theta ' + m(o.th, 4) + '/day</span><span>rho ' + m(o.rho, 4) + '</span></div>';
+  $('bsOut').innerHTML = '<div class="bsgrid">' + box('Call price', res.call) + box('Put price', res.put) + '</div>';
+}
+$('bsR').value = ((D.bs.r || 0.0375)*100).toFixed(2);
+sel.addEventListener('change', pick);
+['bsS','bsK','bsD','bsV','bsR','bsQ'].forEach(id => $(id).addEventListener('input', calc));
+pick();
 })();
 """

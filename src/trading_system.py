@@ -55,6 +55,7 @@ SMOOTH_DAYS = 10          # daily check uses a 10-day smoothed score (ignores on
 MAX_SWAPS_PER_DAY = 2     # limits trading (each swap costs ~0.7% incl. stamp duty)
 RANDOM_CURVE = "Random 10 stocks (typical)"
 N_RANDOM = 20             # honesty check: random portfolios run under exactly the same rules
+RISK_FREE = 0.0375            # Bank of England Bank Rate (Black-Scholes default and Sharpe for Markowitz)
 HURDLE = (BUY_COST_BPS + SELL_COST_BPS) / 1e4   # tax rule: a swap must be expected to earn more than its ~0.7% cost
 DROP_DAY = -0.08          # sudden-drop alert: down 8%+ in a day ...
 DROP_TOTAL = -0.15        # ... or 15%+ since bought; SELL if the raw (unsmoothed) rank is also worse than BUFFER_RANK
@@ -790,7 +791,15 @@ def main():
         "costs": {"buy_bps": BUY_COST_BPS, "sell_bps": SELL_COST_BPS, "note": "0.5% stamp duty + spread on UK buys"},
         "disclaimer": "Paper trading / research only. Not financial advice.",
         "my_portfolio": my_portfolio(nav),
+        "risk_free": RISK_FREE,
     }
+    try:                                                    # Markowitz view of today's holdings (information only)
+        from markowitz import summary as mk_summary
+        hold = [t for t in state["positions"] if t in close.columns]
+        R = close[hold].pct_change(fill_method=None).iloc[-252:]
+        results["markowitz"] = mk_summary(R, rf=RISK_FREE) if len(hold) >= 3 else None
+    except Exception as e:  # noqa: BLE001
+        log(f"markowitz skipped: {e}")
     write_json(DATA / "results.json", results)
     write_json(DOCS / "results.json", results)
     from dashboard import build_dashboard

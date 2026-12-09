@@ -2,38 +2,38 @@
   "cash_gbp": 0.0,
   "positions": {
     "TATE.L": {
-      "value_gbp": 9.931506243040424,
-      "last_px": 561.0,
+      "value_gbp": 9.984615902094117,
+      "last_px": 564.0,
       "entry_px": 561.5,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 5.615,
-      "rank_today": 235,
+      "rank_today": 203,
       "sector": "Food Producers"
     },
     "PTEC.L": {
-      "value_gbp": 10.223075648113802,
-      "last_px": 361.6000061035156,
+      "value_gbp": 10.601917321166228,
+      "last_px": 375.0,
       "entry_px": 351.6000061035156,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 3.516000061035156,
-      "rank_today": 111,
+      "rank_today": 173,
       "sector": "Software & Computer Services"
     },
     "GLEN.L": {
-      "value_gbp": 9.81798661363244,
-      "last_px": 485.3999938964844,
+      "value_gbp": 9.638981169570956,
+      "last_px": 476.54998779296875,
       "entry_px": 491.45001220703125,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 4.914500122070312,
-      "rank_today": 39,
+      "rank_today": 32,
       "sector": "Industrial Metals and Mining"
     },
     "MNTN.L": {
-      "value_gbp": 9.846136536605657,
-      "last_px": 2.0899999141693115,
+      "value_gbp": 9.751915220328604,
+      "last_px": 2.069999933242798,
       "entry_px": 2.109999895095825,
       "entry_date": "2026-11-17",
       "currency": "USD",
@@ -42,23 +42,23 @@
       "sector": "Investment Trusts"
     },
     "RIO.L": {
-      "value_gbp": 10.134139816642849,
-      "last_px": 6171.0,
+      "value_gbp": 10.068451015368224,
+      "last_px": 6131.0,
       "entry_px": 6053.0,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 60.53,
-      "rank_today": 169,
+      "rank_today": 136,
       "sector": "Industrial Metals and Mining"
     },
     "MTO.L": {
-      "value_gbp": 10.06497208552113,
-      "last_px": 210.0,
+      "value_gbp": 10.07455762695564,
+      "last_px": 210.1999969482422,
       "entry_px": 207.39999389648438,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 2.073999938964844,
-      "rank_today": 178,
+      "rank_today": 85,
       "sector": "Support Services"
     },
     "ROR.L": {
@@ -68,32 +68,32 @@
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 4.9320001220703125,
-      "rank_today": 323,
+      "rank_today": 220,
       "sector": "Industrial Engineering"
     },
     "HSBA.L": {
-      "value_gbp": 9.627037772477218,
-      "last_px": 1278.199951171875,
+      "value_gbp": 9.498998617114971,
+      "last_px": 1261.199951171875,
       "entry_px": 1319.800048828125,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 13.19800048828125,
-      "rank_today": 15,
+      "rank_today": 6,
       "sector": "Banks"
     },
     "HANA.L": {
-      "value_gbp": 9.816875146635715,
-      "last_px": 318.0,
+      "value_gbp": 9.87861649975921,
+      "last_px": 320.0,
       "entry_px": 322.0,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 3.22,
-      "rank_today": 98,
+      "rank_today": 94,
       "sector": "Investment Trusts"
     },
     "BGEO.L": {
-      "value_gbp": 8.430902246305333,
-      "last_px": 12150.0,
+      "value_gbp": 8.479475345666764,
+      "last_px": 12220.0,
       "entry_px": 12010.0,
       "entry_date": "2026-11-26",
       "currency": "GBp",
@@ -128,5 +128,5 @@
     }
   ],
   "last_trade_date": "2026-11-26",
-  "last_date": "2026-12-04"
+  "last_date": "2026-12-07"
 }

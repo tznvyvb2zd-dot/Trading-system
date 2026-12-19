@@ -23,9 +23,9 @@ CHECKPOINT = "2027-02-26"          # first proper look at the live record (agree
 BASE = {"Logistic regression": "#3987e5", "LightGBM": "#d95926", "Ensemble": "#199e70",
         "LR + earnings": "#9085e9", "LightGBM + earnings": "#e66767", "Ensemble + earnings": "#0ca30c",
         "Momentum rule": "#c98500", "LightGBM ranked": "#3987e5"}
-FIXED = {"Equal-weight (all)": ("#d55181", "solid"), "FTSE 100 tracker": ("#a3acbd", "dash"),
-         "FTSE 250 tracker": ("#6b7588", "dashdot"), "Random 10 stocks (typical)": ("#b9a27a", "dot")}
-BG, CARD, LINE, TEXT, MUTED = "#0B0F17", "#121826", "#1F2937", "#E6EAF2", "#8B95A7"
+FIXED = {"Equal-weight (all)": ("#d55181", "solid"), "FTSE 100 tracker": ("#6b7280", "dash"),
+         "FTSE 250 tracker": ("#9aa3b2", "dashdot"), "Random 10 stocks (typical)": ("#a0855b", "dot")}
+BG, CARD, LINE, TEXT, MUTED = "#F4F6FA", "#FFFFFF", "#E3E7EE", "#111827", "#5B6475"
 CONFIG = {"displayModeBar": False, "responsive": True}
 SHORT = {"Logistic regression": "LR", "LightGBM": "LGBM", "Ensemble": "Ens", "LR + earnings": "LR+E",
          "LightGBM + earnings": "LGBM+E", "Ensemble + earnings": "Ens+E", "Momentum rule": "Momentum",
@@ -47,10 +47,10 @@ def legend_name(s):
 
 
 def _style(fig, title, h=320, legend_cols=False, top=44):
-    fig.update_layout(title=dict(text=title, x=0, font=dict(size=14, color=TEXT)), height=h, template="plotly_dark",
+    fig.update_layout(title=dict(text=title, x=0, font=dict(size=14, color=TEXT)), height=h, template="plotly_white",
                       font=dict(family="Inter,system-ui,-apple-system,Segoe UI,sans-serif", color=MUTED, size=11.5),
                       margin=dict(l=46, r=10, t=top, b=28), hovermode="x unified", paper_bgcolor=CARD, plot_bgcolor=CARD,
-                      hoverlabel=dict(bgcolor="#1B2333", bordercolor=LINE, font=dict(color=TEXT)),
+                      hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=LINE, font=dict(color=TEXT)),
                       legend=dict(orientation="h", y=-0.16, font=dict(size=10.5, color=MUTED)))
     fig.update_xaxes(gridcolor=LINE, linecolor=LINE, zeroline=False)
     fig.update_yaxes(gridcolor=LINE, linecolor=LINE, zeroline=False)
@@ -396,7 +396,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
         years = sorted({y for s in key for y in bt["yearly"].get(s, {})})
         z = [[bt["yearly"][s].get(y) for s in key] for y in years]
         hm = go.Figure(go.Heatmap(z=z, y=years, x=[lab(s) for s in key], zmid=0, zmin=-0.4, zmax=0.4,
-                                  colorscale=[[0, "#e66767"], [0.5, "#1F2937"], [1, "#3987e5"]],
+                                  colorscale=[[0, "#e66767"], [0.5, "#F3F5F9"], [1, "#3987e5"]],
                                   text=[[("" if c is None else f"{c:+.0%}") for c in r] for r in z], texttemplate="%{text}",
                                   textfont=dict(color=TEXT), hovertemplate="%{x}, %{y}: %{text}<extra></extra>", showscale=False))
         hm.update_layout(hovermode="closest"); hm.update_yaxes(autorange="reversed", type="category"); hm.update_xaxes(side="top", tickangle=0, tickfont=dict(size=10))
@@ -542,12 +542,12 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
 
 
 CSS = """
-:root{--bg:#0B0F17;--card:#121826;--card2:#171F2F;--line:#1F2937;--text:#E6EAF2;--muted:#8B95A7;--acc:#4F8CFF;
---pos:#2FD27A;--neg:#FF5C6C;--warn:#F5B941;color-scheme:dark}
+:root{--bg:#F4F6FA;--card:#FFFFFF;--card2:#F5F7FB;--line:#E3E7EE;--text:#111827;--muted:#5B6475;--acc:#2563EB;
+--pos:#0E8F4F;--neg:#D23645;--warn:#B26A00;color-scheme:light}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:118px}html,body{margin:0;background:var(--bg);color:var(--text);
 font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--acc)}b{font-weight:650}
-.top{position:sticky;top:0;z-index:5;background:rgba(11,15,23,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+.top{position:sticky;top:0;z-index:5;background:rgba(244,246,250,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .top-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px 8px;max-width:980px;margin:0 auto}
 .brand{font-weight:700;font-size:17px;letter-spacing:.2px}.sub{color:var(--muted);font-size:11.5px;margin-top:2px}
@@ -574,7 +574,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
 .fold>summary::-webkit-details-marker{display:none}.fold>summary .card-h{margin:0}.fold[open]>summary{margin-bottom:10px}
 .glow{background:radial-gradient(120% 140% at 0% 0%,rgba(79,140,255,.22),transparent 55%),var(--card);
-box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(79,140,255,.10)}
+box-shadow:0 6px 20px rgba(17,24,39,.06),inset 0 0 0 1px rgba(37,99,235,.10)}
 .welcome{position:relative;border-color:rgba(79,140,255,.35);background:rgba(79,140,255,.07);font-size:13.5px;line-height:1.55;padding-right:40px}
 .welcome p{margin:6px 0 0;color:var(--muted)}
 .x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:var(--card2);color:var(--muted);
@@ -614,7 +614,7 @@ text-underline-offset:3px;text-decoration-thickness:1.5px}
 .cp{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .cp-l{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
 .bar{height:8px;border-radius:99px;background:var(--line);margin:8px 0 4px;overflow:hidden}
-.bar div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),#8fb5ff)}
+.bar div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),#7aa5ff)}
 .cp p{margin:6px 0 0}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 @media(min-width:760px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -659,22 +659,22 @@ padding:9px 10px;font-size:15px;width:100%}
 border-radius:14px;padding:13px;margin:6px 0 8px}
 .btn.ghost{background:transparent;color:var(--acc);border:1px solid rgba(79,140,255,.45)}
 /* explanation sheet */
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#151C2B;border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+.sheet-bg{position:fixed;inset:0;background:rgba(17,24,39,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#FFFFFF;border-top:1px solid var(--line);border-radius:22px 22px 0 0;
 padding:10px 18px calc(22px + env(safe-area-inset-bottom));max-height:78vh;overflow-y:auto;transform:translateY(105%);
-transition:transform .22s ease;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+transition:transform .22s ease;box-shadow:0 -10px 40px rgba(17,24,39,.18)}
 @media(min-width:760px){.sheet{left:50%;right:auto;width:560px;margin-left:-280px;bottom:24px;border-radius:22px;border:1px solid var(--line)}}
 .sheet.open{transform:none}.sheet-bg.open{opacity:1;pointer-events:auto}
 .grab{width:40px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 10px}
-.sheet h3{margin:4px 40px 8px 0;font-size:18px}.sheet p,.sheet li{font-size:14.5px;line-height:1.6;color:#CDD4E0}
+.sheet h3{margin:4px 40px 8px 0;font-size:18px}.sheet p,.sheet li{font-size:14.5px;line-height:1.6;color:#374151}
 .sheet .eg{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px}
 """
 
 JS = r"""
 (function(){
 const D = JSON.parse(document.getElementById('D').textContent);
-const C = {acc:'#4F8CFF', pos:'#2FD27A', neg:'#FF5C6C', warn:'#F5B941', f100:'#a3acbd', f250:'#6b7588', card:'#121826',
-           line:'#1F2937', text:'#E6EAF2', muted:'#8B95A7'};
+const C = {acc:'#2563EB', pos:'#16A34A', neg:'#DC3545', warn:'#D97706', f100:'#6b7280', f250:'#9aa3b2', card:'#FFFFFF',
+           line:'#E3E7EE', text:'#111827', muted:'#5B6475'};
 const gbp = x => (x<0?'-':'') + '£' + Math.abs(x).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct = x => (x>=0?'+':'') + (x*100).toFixed(2) + '%';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -790,7 +790,7 @@ document.querySelectorAll('details').forEach(d => d.addEventListener('toggle', (
 
 const LAYOUT = (title, extra) => Object.assign({paper_bgcolor:C.card, plot_bgcolor:C.card, margin:{l:48,r:10,t:36,b:28},
   title:{text:title, x:0, font:{size:14, color:C.text}}, font:{family:'Inter,system-ui,sans-serif', color:C.muted, size:11.5},
-  legend:{orientation:'h', y:-0.2}, hoverlabel:{bgcolor:'#1B2333', bordercolor:C.line, font:{color:C.text}}}, extra);
+  legend:{orientation:'h', y:-0.2}, hoverlabel:{bgcolor:'#FFFFFF', bordercolor:C.line, font:{color:C.text}}}, extra);
 
 // ---------------- 1 · my money
 let CFG = D.default, RANGE = 'all';
@@ -828,7 +828,7 @@ function render(cfg){
        marker:{size:6}, hovertemplate:'£%{y:,.2f}'},
       {x, y:view.map(s=>s.f100), name:'FTSE 100 fund', mode:'lines', line:{color:C.f100, width:1.6, dash:'dash'}, hovertemplate:'£%{y:,.2f}'},
       {x, y:view.map(s=>s.f250), name:'FTSE 250 fund', mode:'lines', line:{color:C.f250, width:1.6, dash:'dashdot'}, hovertemplate:'£%{y:,.2f}'},
-      {x, y:x.map(() => amt), name:'What you put in', mode:'lines', line:{color:C.line, width:1}, hoverinfo:'skip'}
+      {x, y:x.map(() => amt), name:'What you put in', mode:'lines', line:{color:'#b8c0cc', width:1.2, dash:'dot'}, hoverinfo:'skip'}
     ], LAYOUT('My money vs the same £ in index funds', {height:300, hovermode:'x unified',
         xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
         yaxis:{tickprefix:'£', gridcolor:C.line, linecolor:C.line, zeroline:false}}),
@@ -874,7 +874,7 @@ if (window.Plotly && M && M.gap.length >= 2) {
      hovertemplate:'%{y:+.2f}%<extra></extra>'}
   ], LAYOUT('Ahead or behind the FTSE 100? (luck or skill)', {height:320, hovermode:'x unified',
       xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
-      yaxis:{ticksuffix:'%', gridcolor:C.line, linecolor:C.line, zeroline:true, zerolinecolor:'#3a465c'}}),
+      yaxis:{ticksuffix:'%', gridcolor:C.line, linecolor:C.line, zeroline:true, zerolinecolor:'#9aa3b2'}}),
     {displayModeBar:false, responsive:true});
 } else { const g = document.getElementById('gapChart'); if (g) g.innerHTML = '<p class="muted small pad">Appears after a few days of live trading.</p>'; }
 if (window.Plotly && M && M.years.length) {
@@ -883,7 +883,7 @@ if (window.Plotly && M && M.years.length) {
     customdata:M.ym.map((v, i) => [v*100, M.yf[i]*100]),
     hovertemplate:'%{x}: model %{customdata[0]:+.1f}% vs FTSE 100 %{customdata[1]:+.1f}%<br>difference %{y:+.1f} points<extra></extra>'}],
     LAYOUT('Backtest: each year, model minus FTSE 100', {height:280, hovermode:'closest', showlegend:false,
-      xaxis:{type:'category', gridcolor:C.line, linecolor:C.line}, yaxis:{ticksuffix:'%', gridcolor:C.line, zerolinecolor:'#3a465c'}}),
+      xaxis:{type:'category', gridcolor:C.line, linecolor:C.line}, yaxis:{ticksuffix:'%', gridcolor:C.line, zerolinecolor:'#9aa3b2'}}),
     {displayModeBar:false, responsive:true});
 }
 // make sure every chart fits its card once fonts and layout have settled
@@ -895,14 +895,14 @@ window.addEventListener('load', fit); requestAnimationFrame(fit);
 TOOLS_JS = r"""
 (function(){
 const D = JSON.parse(document.getElementById('D').textContent);
-const C = {acc:'#4F8CFF', pos:'#2FD27A', warn:'#F5B941', line:'#1F2937', text:'#E6EAF2', muted:'#8B95A7'};
+const C = {acc:'#2563EB', pos:'#16A34A', warn:'#D97706', line:'#E3E7EE', text:'#111827', muted:'#5B6475'};
 const p1 = x => (x*100).toFixed(1) + '%';
 // ---------- efficient frontier
 const mk = D.mk;
 if (mk && window.Plotly) {
   const fx = mk.frontier.map(p => p[0]*100), fy = mk.frontier.map(p => p[1]*100);
   const pt = (o, name, color, sym) => ({x:[o.vol*100], y:[o.ret*100], mode:'markers', name, type:'scatter',
-     marker:{size:14, color, symbol:sym, line:{color:'#0B0F17', width:2}},
+     marker:{size:14, color, symbol:sym, line:{color:'#FFFFFF', width:2}},
      hovertemplate: name + '<br>volatility %{x:.1f}%<br>return %{y:.1f}%<br>Sharpe ' + o.sharpe.toFixed(2) + '<extra></extra>'});
   Plotly.newPlot('mkChart', [
     {x:fx, y:fy, mode:'lines', name:'Efficient frontier', line:{color:C.acc, width:2}, hovertemplate:'%{x:.1f}% vol · %{y:.1f}% return<extra></extra>'},

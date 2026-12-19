@@ -11,3 +11,8 @@ date,ticker,action,change_gbp,cost_gbp,why
 2026-11-17,HANA.L,BUY,9.94,0.06,monthly re-pick
 2026-11-26,CMCX.L,SELL,-8.39,0.008,"sudden drop (-10.8% today, -15.6% since bought) and model rank fell to 129"
 2026-11-26,BGEO.L,BUY,8.33,0.05,replacement
+2026-12-17,PTEC.L,TRIM,-4.79,0.005,monthly re-pick
+2026-12-17,RIO.L,TRIM,-2.25,0.002,monthly re-pick
+2026-12-17,ROR.L,TRIM,-3.39,0.003,monthly re-pick
+2026-12-17,HSBA.L,TOP UP,3.79,0.023,monthly re-pick
+2026-12-17,BGEO.L,TOP UP,4.77,0.029,monthly re-pick

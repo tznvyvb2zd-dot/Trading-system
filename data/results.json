@@ -1,15 +1,15 @@
 {
   "market": "UK (FTSE 350)",
-  "generated_at_utc": "2026-12-19 20:33",
+  "generated_at_utc": "2026-12-19 23:00",
   "market_date": "2026-12-17",
   "model": "LightGBM ranked",
-  "buffer_rank": 50,
+  "buffer_rank": 75,
   "paper": {
     "start_date": "2026-11-17",
     "start_value_gbp": 100.0,
-    "value_gbp": 96.97,
-    "cash_gbp": 1.82,
-    "return_since_start": -0.0303,
+    "value_gbp": 96.69,
+    "cash_gbp": -1.64,
+    "return_since_start": -0.0331,
     "benchmarks": {
       "FTSE 100 tracker": {
         "value_gbp": 98.68,
@@ -20,200 +20,250 @@
         "return_since_start": -0.0126
       }
     },
-    "day_change": 0.0144
+    "day_change": 0.0115
   },
   "holdings": [
     {
       "ticker": "BGEO.L",
       "sector": "Banks",
-      "value_gbp": 13.5,
-      "rank_today": 3,
+      "value_gbp": 7.16,
+      "rank_today": 4,
       "return_since_entry": 0.0483,
       "entry_date": "2026-11-26",
       "price_gbp": 125.9,
-      "shares": 0.1073
+      "shares": 0.0569
+    },
+    {
+      "ticker": "TMPL.L",
+      "sector": "Collective Investments",
+      "value_gbp": 8.63,
+      "rank_today": 6,
+      "return_since_entry": 0.0,
+      "entry_date": "2026-12-17",
+      "price_gbp": 4.265,
+      "shares": 2.0234
+    },
+    {
+      "ticker": "IHG.L",
+      "sector": "Travel and Leisure",
+      "value_gbp": 9.0,
+      "rank_today": 8,
+      "return_since_entry": 0.0,
+      "entry_date": "2026-12-17",
+      "price_gbp": 172.25,
+      "shares": 0.0522
+    },
+    {
+      "ticker": "VTY.L",
+      "sector": "Home Construction",
+      "value_gbp": 8.26,
+      "rank_today": 9,
+      "return_since_entry": 0.0,
+      "entry_date": "2026-12-17",
+      "price_gbp": 0.5065,
+      "shares": 16.3129
+    },
+    {
+      "ticker": "HBR.L",
+      "sector": "Oil & Gas Producers",
+      "value_gbp": 7.9,
+      "rank_today": 10,
+      "return_since_entry": 0.0,
+      "entry_date": "2026-12-17",
+      "price_gbp": 2.484,
+      "shares": 3.1784
+    },
+    {
+      "ticker": "HFG.L",
+      "sector": "Food Producers",
+      "value_gbp": 7.53,
+      "rank_today": 11,
+      "return_since_entry": 0.0,
+      "entry_date": "2026-12-17",
+      "price_gbp": 6.925,
+      "shares": 1.0871
     },
     {
       "ticker": "MNTN.L",
       "sector": "Investment Trusts",
-      "value_gbp": 9.75,
-      "rank_today": 12,
+      "value_gbp": 5.32,
+      "rank_today": 15,
       "return_since_entry": -0.019,
       "entry_date": "2026-11-17",
       "price_gbp": 2.07,
-      "shares": 4.7111
+      "shares": 2.5723
     },
     {
       "ticker": "HSBA.L",
       "sector": "Banks",
-      "value_gbp": 12.65,
-      "rank_today": 19,
+      "value_gbp": 6.79,
+      "rank_today": 16,
       "return_since_entry": -0.1091,
       "entry_date": "2026-11-17",
       "price_gbp": 11.758,
-      "shares": 1.0756
+      "shares": 0.5778
     },
     {
       "ticker": "GLEN.L",
       "sector": "Industrial Metals and Mining",
-      "value_gbp": 9.32,
-      "rank_today": 25,
+      "value_gbp": 4.96,
+      "rank_today": 35,
       "return_since_entry": -0.062,
       "entry_date": "2026-11-17",
       "price_gbp": 4.61,
-      "shares": 2.0227
+      "shares": 1.0754
     },
     {
       "ticker": "MTO.L",
       "sector": "Support Services",
-      "value_gbp": 10.14,
-      "rank_today": 59,
+      "value_gbp": 5.69,
+      "rank_today": 56,
       "return_since_entry": 0.0203,
       "entry_date": "2026-11-17",
       "price_gbp": 2.116,
-      "shares": 4.7928
+      "shares": 2.69
     },
     {
       "ticker": "TATE.L",
       "sector": "Food Producers",
-      "value_gbp": 10.04,
-      "rank_today": 93,
+      "value_gbp": 6.43,
+      "rank_today": 82,
       "return_since_entry": 0.0098,
       "entry_date": "2026-11-17",
       "price_gbp": 5.67,
-      "shares": 1.7703
+      "shares": 1.1334
     },
     {
       "ticker": "RIO.L",
       "sector": "Industrial Metals and Mining",
-      "value_gbp": 7.5,
-      "rank_today": 94,
+      "value_gbp": 4.59,
+      "rank_today": 97,
       "return_since_entry": -0.0187,
       "entry_date": "2026-11-17",
       "price_gbp": 59.4,
-      "shares": 0.1263
+      "shares": 0.0773
     },
     {
       "ticker": "HANA.L",
       "sector": "Investment Trusts",
-      "value_gbp": 9.82,
-      "rank_today": 125,
+      "value_gbp": 6.06,
+      "rank_today": 133,
       "return_since_entry": -0.0124,
       "entry_date": "2026-11-17",
       "price_gbp": 3.18,
-      "shares": 3.0871
+      "shares": 1.9054
+    },
+    {
+      "ticker": "ROR.L",
+      "sector": "Industrial Engineering",
+      "value_gbp": 4.22,
+      "rank_today": 247,
+      "return_since_entry": 0.0097,
+      "entry_date": "2026-11-17",
+      "price_gbp": 4.98,
+      "shares": 0.848
     },
     {
       "ticker": "PTEC.L",
       "sector": "Software & Computer Services",
       "value_gbp": 5.79,
-      "rank_today": 239,
+      "rank_today": 249,
       "return_since_entry": 0.0643,
       "entry_date": "2026-11-17",
       "price_gbp": 3.742,
       "shares": 1.5466
-    },
-    {
-      "ticker": "ROR.L",
-      "sector": "Industrial Engineering",
-      "value_gbp": 6.64,
-      "rank_today": 267,
-      "return_since_entry": 0.0097,
-      "entry_date": "2026-11-17",
-      "price_gbp": 4.98,
-      "shares": 1.3343
     }
   ],
   "watchlist": [
     {
-      "ticker": "EMG.L",
+      "ticker": "CTY.L",
       "rank": 1,
       "sector": "Investment Trusts",
-      "score": 0.9851
+      "score": 0.9883
     },
     {
-      "ticker": "CTY.L",
+      "ticker": "EMG.L",
       "rank": 2,
       "sector": "Investment Trusts",
-      "score": 0.9851
-    },
-    {
-      "ticker": "BGEO.L",
-      "rank": 3,
-      "sector": "Banks",
-      "score": 0.9597
+      "score": 0.9846
     },
     {
       "ticker": "SDLF.L",
-      "rank": 4,
+      "rank": 3,
       "sector": "Life Insurance",
-      "score": 0.956
+      "score": 0.9597
+    },
+    {
+      "ticker": "BGEO.L",
+      "rank": 4,
+      "sector": "Banks",
+      "score": 0.9513
     },
     {
       "ticker": "PINT.L",
       "rank": 5,
       "sector": "Investment Trusts",
-      "score": 0.9455
-    },
-    {
-      "ticker": "MNG.L",
-      "rank": 6,
-      "sector": "Investment Banking and Brokerage Services",
-      "score": 0.9408
+      "score": 0.9473
     },
     {
       "ticker": "TMPL.L",
-      "rank": 7,
+      "rank": 6,
       "sector": "Collective Investments",
-      "score": 0.9401
+      "score": 0.9456
     },
     {
-      "ticker": "HBR.L",
-      "rank": 8,
-      "sector": "Oil & Gas Producers",
-      "score": 0.9326
-    },
-    {
-      "ticker": "HMSO.L",
-      "rank": 9,
-      "sector": "Real Estate Investment Trusts",
-      "score": 0.9279
-    },
-    {
-      "ticker": "HFG.L",
-      "rank": 10,
-      "sector": "Food Producers",
-      "score": 0.9264
-    },
-    {
-      "ticker": "AMRQ.L",
-      "rank": 11,
-      "sector": "Industrial Metals and Mining",
-      "score": 0.9228
-    },
-    {
-      "ticker": "MNTN.L",
-      "rank": 12,
-      "sector": "Investment Trusts",
-      "score": 0.9177
-    },
-    {
-      "ticker": "CSN.L",
-      "rank": 13,
-      "sector": "Life Insurance",
-      "score": 0.9161
-    },
-    {
-      "ticker": "VTY.L",
-      "rank": 14,
-      "sector": "Home Construction",
-      "score": 0.9142
+      "ticker": "MNG.L",
+      "rank": 7,
+      "sector": "Investment Banking and Brokerage Services",
+      "score": 0.9414
     },
     {
       "ticker": "IHG.L",
-      "rank": 15,
+      "rank": 8,
       "sector": "Travel and Leisure",
-      "score": 0.913
+      "score": 0.9355
+    },
+    {
+      "ticker": "VTY.L",
+      "rank": 9,
+      "sector": "Home Construction",
+      "score": 0.9347
+    },
+    {
+      "ticker": "HBR.L",
+      "rank": 10,
+      "sector": "Oil & Gas Producers",
+      "score": 0.9274
+    },
+    {
+      "ticker": "HFG.L",
+      "rank": 11,
+      "sector": "Food Producers",
+      "score": 0.9268
+    },
+    {
+      "ticker": "AMRQ.L",
+      "rank": 12,
+      "sector": "Industrial Metals and Mining",
+      "score": 0.9258
+    },
+    {
+      "ticker": "HMSO.L",
+      "rank": 13,
+      "sector": "Real Estate Investment Trusts",
+      "score": 0.9249
+    },
+    {
+      "ticker": "CSN.L",
+      "rank": 14,
+      "sector": "Life Insurance",
+      "score": 0.9218
+    },
+    {
+      "ticker": "MNTN.L",
+      "rank": 15,
+      "sector": "Investment Trusts",
+      "score": 0.9135
     }
   ],
   "smooth_days": 10,
@@ -223,42 +273,114 @@
     "trades": [
       {
         "date": "2026-12-17",
-        "ticker": "PTEC.L",
+        "ticker": "TATE.L",
         "action": "TRIM",
-        "change_gbp": -4.79,
-        "cost_gbp": 0.005,
+        "change_gbp": -3.61,
+        "cost_gbp": 0.004,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "GLEN.L",
+        "action": "TRIM",
+        "change_gbp": -4.37,
+        "cost_gbp": 0.004,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "MNTN.L",
+        "action": "TRIM",
+        "change_gbp": -4.43,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "RIO.L",
         "action": "TRIM",
-        "change_gbp": -2.25,
-        "cost_gbp": 0.002,
+        "change_gbp": -2.91,
+        "cost_gbp": 0.003,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "MTO.L",
+        "action": "TRIM",
+        "change_gbp": -4.45,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "ROR.L",
         "action": "TRIM",
-        "change_gbp": -3.39,
-        "cost_gbp": 0.003,
+        "change_gbp": -2.42,
+        "cost_gbp": 0.002,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "HSBA.L",
-        "action": "TOP UP",
-        "change_gbp": 3.79,
-        "cost_gbp": 0.023,
+        "action": "TRIM",
+        "change_gbp": -5.85,
+        "cost_gbp": 0.006,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HANA.L",
+        "action": "TRIM",
+        "change_gbp": -3.76,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "BGEO.L",
-        "action": "TOP UP",
-        "change_gbp": 4.77,
-        "cost_gbp": 0.029,
+        "action": "TRIM",
+        "change_gbp": -6.34,
+        "cost_gbp": 0.006,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "IHG.L",
+        "action": "BUY",
+        "change_gbp": 9.0,
+        "cost_gbp": 0.054,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "TMPL.L",
+        "action": "BUY",
+        "change_gbp": 8.63,
+        "cost_gbp": 0.052,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "VTY.L",
+        "action": "BUY",
+        "change_gbp": 8.26,
+        "cost_gbp": 0.05,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HBR.L",
+        "action": "BUY",
+        "change_gbp": 7.9,
+        "cost_gbp": 0.047,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HFG.L",
+        "action": "BUY",
+        "change_gbp": 7.53,
+        "cost_gbp": 0.045,
         "why": "monthly re-pick"
       }
     ],
@@ -267,101 +389,173 @@
       {
         "keep": "PTEC.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0055
+        "expected_gain": 0.0059
       },
       {
         "keep": "ROR.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0041
+        "expected_gain": 0.0035
       },
       {
         "keep": "RIO.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0029
+        "expected_gain": 0.003
       },
       {
         "keep": "GLEN.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0017
-      },
-      {
-        "keep": "TATE.L",
-        "instead_of": "IHG.L",
-        "expected_gain": 0.0015
+        "expected_gain": 0.0024
       },
       {
         "keep": "MNTN.L",
         "instead_of": "CTY.L",
-        "expected_gain": 0.0014
+        "expected_gain": 0.0017
       },
       {
         "keep": "MTO.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0013
+        "expected_gain": 0.0017
       },
       {
         "keep": "HANA.L",
         "instead_of": "CTY.L",
-        "expected_gain": 0.0012
+        "expected_gain": 0.0016
+      },
+      {
+        "keep": "TATE.L",
+        "instead_of": "IHG.L",
+        "expected_gain": 0.0014
       },
       {
         "keep": "HSBA.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0008
+        "expected_gain": 0.0006
       },
       {
         "keep": "BGEO.L",
         "instead_of": "IHG.L",
-        "expected_gain": 0.0005
+        "expected_gain": 0.0006
       }
     ]
   },
   "tax_rule": {
     "hurdle": 0.007,
-    "slope_raw": 0.007535579783588618,
-    "slope_smooth": 0.0056623145390082485
+    "slope_raw": 0.00762302574263962,
+    "slope_smooth": 0.0057260125968672665
   },
   "last_trades": {
     "date": "2026-12-17",
     "trades": [
       {
         "date": "2026-12-17",
-        "ticker": "PTEC.L",
+        "ticker": "TATE.L",
         "action": "TRIM",
-        "change_gbp": -4.79,
-        "cost_gbp": 0.005,
+        "change_gbp": -3.61,
+        "cost_gbp": 0.004,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "GLEN.L",
+        "action": "TRIM",
+        "change_gbp": -4.37,
+        "cost_gbp": 0.004,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "MNTN.L",
+        "action": "TRIM",
+        "change_gbp": -4.43,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "RIO.L",
         "action": "TRIM",
-        "change_gbp": -2.25,
-        "cost_gbp": 0.002,
+        "change_gbp": -2.91,
+        "cost_gbp": 0.003,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "MTO.L",
+        "action": "TRIM",
+        "change_gbp": -4.45,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "ROR.L",
         "action": "TRIM",
-        "change_gbp": -3.39,
-        "cost_gbp": 0.003,
+        "change_gbp": -2.42,
+        "cost_gbp": 0.002,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "HSBA.L",
-        "action": "TOP UP",
-        "change_gbp": 3.79,
-        "cost_gbp": 0.023,
+        "action": "TRIM",
+        "change_gbp": -5.85,
+        "cost_gbp": 0.006,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HANA.L",
+        "action": "TRIM",
+        "change_gbp": -3.76,
+        "cost_gbp": 0.004,
         "why": "monthly re-pick"
       },
       {
         "date": "2026-12-17",
         "ticker": "BGEO.L",
-        "action": "TOP UP",
-        "change_gbp": 4.77,
-        "cost_gbp": 0.029,
+        "action": "TRIM",
+        "change_gbp": -6.34,
+        "cost_gbp": 0.006,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "IHG.L",
+        "action": "BUY",
+        "change_gbp": 9.0,
+        "cost_gbp": 0.054,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "TMPL.L",
+        "action": "BUY",
+        "change_gbp": 8.63,
+        "cost_gbp": 0.052,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "VTY.L",
+        "action": "BUY",
+        "change_gbp": 8.26,
+        "cost_gbp": 0.05,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HBR.L",
+        "action": "BUY",
+        "change_gbp": 7.9,
+        "cost_gbp": 0.047,
+        "why": "monthly re-pick"
+      },
+      {
+        "date": "2026-12-17",
+        "ticker": "HFG.L",
+        "action": "BUY",
+        "change_gbp": 7.53,
+        "cost_gbp": 0.045,
         "why": "monthly re-pick"
       }
     ]
@@ -376,65 +570,65 @@
     ],
     "auc": {
       "LightGBM ranked": 0.5201,
-      "LightGBM + earnings": 0.5125,
+      "LightGBM + earnings": 0.5116,
       "Momentum rule": 0.4977
     },
     "table": {
       "LightGBM ranked \u00b7 monthly": {
-        "CAGR": 0.0381,
-        "Volatility": 0.2269,
-        "Sharpe": 0.2787,
-        "Max drawdown": -0.5945,
-        "\u00a3100 grew to": 175.2167
+        "CAGR": 0.0203,
+        "Volatility": 0.2034,
+        "Sharpe": 0.2009,
+        "Max drawdown": -0.5133,
+        "\u00a3100 grew to": 135.2047
       },
       "LightGBM ranked \u00b7 daily check": {
-        "CAGR": 0.06,
-        "Volatility": 0.196,
-        "Sharpe": 0.3953,
-        "Max drawdown": -0.5123,
-        "\u00a3100 grew to": 239.61
+        "CAGR": 0.0777,
+        "Volatility": 0.1795,
+        "Sharpe": 0.5066,
+        "Max drawdown": -0.4064,
+        "\u00a3100 grew to": 307.1939
       },
       "LightGBM + earnings \u00b7 monthly": {
-        "CAGR": 0.0729,
-        "Volatility": 0.1777,
-        "Sharpe": 0.4853,
-        "Max drawdown": -0.4575,
-        "\u00a3100 grew to": 287.2541
+        "CAGR": 0.0904,
+        "Volatility": 0.1748,
+        "Sharpe": 0.5827,
+        "Max drawdown": -0.4146,
+        "\u00a3100 grew to": 366.1207
       },
       "LightGBM + earnings \u00b7 daily check": {
-        "CAGR": 0.0615,
-        "Volatility": 0.1705,
-        "Sharpe": 0.4355,
-        "Max drawdown": -0.4136,
-        "\u00a3100 grew to": 244.7854
+        "CAGR": 0.0784,
+        "Volatility": 0.1527,
+        "Sharpe": 0.571,
+        "Max drawdown": -0.3522,
+        "\u00a3100 grew to": 310.3635
       },
       "Momentum rule \u00b7 monthly": {
-        "CAGR": 0.0285,
-        "Volatility": 0.1947,
-        "Sharpe": 0.2419,
-        "Max drawdown": -0.4492,
-        "\u00a3100 grew to": 152.444
+        "CAGR": 0.0327,
+        "Volatility": 0.1673,
+        "Sharpe": 0.276,
+        "Max drawdown": -0.3873,
+        "\u00a3100 grew to": 161.9689
       },
       "Momentum rule \u00b7 daily check": {
-        "CAGR": 0.0734,
-        "Volatility": 0.1773,
-        "Sharpe": 0.4886,
-        "Max drawdown": -0.3819,
-        "\u00a3100 grew to": 289.3427
+        "CAGR": 0.049,
+        "Volatility": 0.1585,
+        "Sharpe": 0.3816,
+        "Max drawdown": -0.3803,
+        "\u00a3100 grew to": 205.0502
       },
-      "Random 10 stocks (typical)": {
-        "CAGR": 0.0388,
-        "Volatility": 0.1479,
-        "Sharpe": 0.3314,
-        "Max drawdown": -0.3734,
-        "\u00a3100 grew to": 176.9105
+      "Random stocks (typical)": {
+        "CAGR": 0.0407,
+        "Volatility": 0.1391,
+        "Sharpe": 0.3563,
+        "Max drawdown": -0.3849,
+        "\u00a3100 grew to": 181.8258
       },
       "Equal-weight (all)": {
-        "CAGR": 0.0655,
+        "CAGR": 0.0654,
         "Volatility": 0.1496,
-        "Sharpe": 0.4992,
-        "Max drawdown": -0.3914,
-        "\u00a3100 grew to": 259.0107
+        "Sharpe": 0.4982,
+        "Max drawdown": -0.3916,
+        "\u00a3100 grew to": 258.503
       },
       "FTSE 100 tracker": {
         "CAGR": 0.0445,
@@ -448,7 +642,7 @@
         "Volatility": 0.1565,
         "Sharpe": 0.4248,
         "Max drawdown": -0.4183,
-        "\u00a3100 grew to": 225.3819
+        "\u00a3100 grew to": 225.3818
       }
     },
     "coverage": {
@@ -474,61 +668,61 @@
     "daily_vs_monthly": [
       {
         "model": "LightGBM ranked",
-        "sharpe_monthly": 0.2787,
-        "sharpe_daily": 0.3953,
-        "sharpe_daily_no_tax_rule": 0.5425,
-        "cagr_monthly": 0.0381,
-        "cagr_daily": 0.06
+        "sharpe_monthly": 0.2009,
+        "sharpe_daily": 0.5066,
+        "sharpe_daily_no_tax_rule": 0.5667,
+        "cagr_monthly": 0.0203,
+        "cagr_daily": 0.0777
       },
       {
         "model": "LightGBM + earnings",
-        "sharpe_monthly": 0.4853,
-        "sharpe_daily": 0.4355,
-        "sharpe_daily_no_tax_rule": 0.118,
-        "cagr_monthly": 0.0729,
-        "cagr_daily": 0.0615
+        "sharpe_monthly": 0.5827,
+        "sharpe_daily": 0.571,
+        "sharpe_daily_no_tax_rule": 0.1738,
+        "cagr_monthly": 0.0904,
+        "cagr_daily": 0.0784
       },
       {
         "model": "Momentum rule",
-        "sharpe_monthly": 0.2419,
-        "sharpe_daily": 0.4886,
-        "sharpe_daily_no_tax_rule": -0.0402,
-        "cagr_monthly": 0.0285,
-        "cagr_daily": 0.0734
+        "sharpe_monthly": 0.276,
+        "sharpe_daily": 0.3816,
+        "sharpe_daily_no_tax_rule": 0.0002,
+        "cagr_monthly": 0.0327,
+        "cagr_daily": 0.049
       }
     ],
     "random_sharpes": [
-      0.1076,
-      0.1772,
-      0.1988,
-      0.2305,
-      0.251,
-      0.2634,
-      0.2703,
-      0.2748,
-      0.292,
-      0.297,
-      0.3314,
-      0.3375,
-      0.3434,
-      0.3465,
-      0.358,
-      0.3752,
-      0.3847,
-      0.3967,
-      0.5169,
-      0.5736
+      0.1139,
+      0.1997,
+      0.2464,
+      0.2508,
+      0.2531,
+      0.2858,
+      0.302,
+      0.3059,
+      0.3189,
+      0.3393,
+      0.3563,
+      0.3628,
+      0.3667,
+      0.3856,
+      0.4129,
+      0.4258,
+      0.4498,
+      0.497,
+      0.5024,
+      0.5543
     ]
   },
   "verdict": {
-    "model_sharpe": 0.3953,
+    "model_sharpe": 0.5066,
     "ftse100_sharpe": 0.3674,
     "ftse250_sharpe": 0.4248,
-    "equal_weight_sharpe": 0.4992,
+    "equal_weight_sharpe": 0.4982,
     "beats_ftse100": true,
-    "beats_ftse250": false,
-    "random_median_sharpe": 0.3142,
-    "beats_random_share": 0.85,
+    "beats_ftse250": true,
+    "random_median_sharpe": 0.3478,
+    "beats_random_share": 0.95,
     "models_compared": 1
   },
   "costs": {
@@ -540,215 +734,255 @@
   "my_portfolio": {
     "amount_gbp": 85.59,
     "start_date": "2026-11-18",
-    "value_gbp": 84.5,
-    "return": -0.0127,
+    "value_gbp": 84.25,
+    "return": -0.0156,
     "tracking": true
   },
   "risk_free": 0.0375,
   "markowitz": {
     "frontier": [
       [
-        0.12725313541798947,
-        0.31915841824286073
+        0.12369890107853737,
+        0.24455166739967565
       ],
       [
-        0.12733836780768876,
-        0.32555175300317446
+        0.12382147781071069,
+        0.25193909076479165
       ],
       [
-        0.1275937233666978,
-        0.33194508776348836
+        0.12418051513647867,
+        0.2593265141385075
       ],
       [
-        0.12801818407422716,
-        0.3383384225238022
+        0.1247725857560618,
+        0.2667139375059465
       ],
       [
-        0.1286100756130021,
-        0.344731757284116
+        0.1255942997748437,
+        0.2741013608760945
       ],
       [
-        0.12936709987139566,
-        0.3511250920444298
+        0.12664119172024793,
+        0.28148878425428164
       ],
       [
-        0.1302863783882387,
-        0.35751842680474355
+        0.12790773396376207,
+        0.2888762076124798
       ],
       [
-        0.13136450487991458,
-        0.36391176156505756
+        0.12941623041526232,
+        0.29626363098198905
       ],
       [
-        0.1325976047129095,
-        0.37030509632537134
+        0.1311903210395472,
+        0.30365105435278494
       ],
       [
-        0.1339813990570744,
-        0.3766984310856852
+        0.13327553954080518,
+        0.31103847771644305
       ],
       [
-        0.13551127146999672,
-        0.383091765845999
+        0.13567222856805558,
+        0.3184259010865673
       ],
       [
-        0.13718233480289438,
-        0.3894851006063129
+        0.1383602566921529,
+        0.32581332445021716
       ],
       [
-        0.1389894965562714,
-        0.3958784353666267
+        0.14140272506795476,
+        0.3332007478186913
       ],
       [
-        0.14092752111774431,
-        0.40227177012694043
+        0.14480408732932426,
+        0.340588171192574
       ],
       [
-        0.14299108765322718,
-        0.4086651048872544
+        0.1485436630124796,
+        0.3479755945648031
       ],
       [
-        0.14517526154046687,
-        0.4150584396480595
+        0.1526186908443532,
+        0.35536301792746705
       ],
       [
-        0.14754238210399728,
-        0.4214517744325112
+        0.15709676503637807,
+        0.3627504412941365
       ],
       [
-        0.15017441108719662,
-        0.42784510922138846
+        0.16204084016264603,
+        0.37013786466700166
       ],
       [
-        0.153059447361614,
-        0.4342384440102659
+        0.16754423751641412,
+        0.37752528803225593
       ],
       [
-        0.15618347083059397,
-        0.44063177879914317
+        0.1735995309191016,
+        0.384912711401252
       ],
       [
-        0.1595383336669493,
-        0.4470251135888557
+        0.18018615694957535,
+        0.3923001347686664
       ],
       [
-        0.16321529566362059,
-        0.45341844838397005
+        0.18731249708573738,
+        0.399687558145371
       ],
       [
-        0.16763689244854502,
-        0.4598117831903944
+        0.19502669880755275,
+        0.4070749815089484
       ],
       [
-        0.17321075626808946,
-        0.4662051179983927
+        0.20369428149021965,
+        0.41446240487894453
       ],
       [
-        0.18030094893445114,
-        0.47259845279767027
+        0.21454928540130683,
+        0.4218498282497406
       ]
     ],
     "min_vol": {
-      "vol": 0.12725313541798947,
-      "ret": 0.31915841824286073,
-      "sharpe": 2.21337114655521,
+      "vol": 0.12369776841268915,
+      "ret": 0.24455166739821899,
+      "sharpe": 1.6738512752100647,
       "weights": {
-        "TATE.L": 0.1,
-        "PTEC.L": 0.1,
-        "GLEN.L": 0.1,
-        "MNTN.L": 0.1,
-        "RIO.L": 0.1,
-        "MTO.L": 0.1,
-        "ROR.L": 0.1,
-        "HSBA.L": 0.1,
-        "HANA.L": 0.1,
-        "BGEO.L": 0.1
+        "TATE.L": 0.0523,
+        "PTEC.L": 0.0623,
+        "GLEN.L": 0.0545,
+        "MNTN.L": 0.0718,
+        "RIO.L": 0.0619,
+        "MTO.L": 0.0595,
+        "ROR.L": 0.0441,
+        "HSBA.L": 0.0561,
+        "HANA.L": 0.1062,
+        "BGEO.L": 0.0474,
+        "IHG.L": 0.0868,
+        "TMPL.L": 0.0864,
+        "VTY.L": 0.02,
+        "HBR.L": 0.1052,
+        "HFG.L": 0.0855
       }
     },
     "max_sharpe": {
-      "vol": 0.14713260931195124,
-      "ret": 0.42039488092451105,
-      "sharpe": 2.602379463771322,
+      "vol": 0.14432840816799106,
+      "ret": 0.3395999048539234,
+      "sharpe": 2.093142359765336,
       "weights": {
-        "TATE.L": 0.1617,
-        "PTEC.L": 0.1158,
-        "GLEN.L": 0.0667,
-        "MNTN.L": 0.1569,
+        "TATE.L": 0.1137,
+        "PTEC.L": 0.0881,
+        "GLEN.L": 0.0262,
+        "MNTN.L": 0.1579,
         "RIO.L": 0.02,
-        "MTO.L": 0.0908,
-        "ROR.L": 0.1995,
+        "MTO.L": 0.0557,
+        "ROR.L": 0.1146,
         "HSBA.L": 0.02,
-        "HANA.L": 0.0527,
-        "BGEO.L": 0.1158
+        "HANA.L": 0.0426,
+        "BGEO.L": 0.0812,
+        "IHG.L": 0.0545,
+        "TMPL.L": 0.02,
+        "VTY.L": 0.02,
+        "HBR.L": 0.0931,
+        "HFG.L": 0.0924
       }
     },
     "equal": {
-      "vol": 0.12725313541798947,
-      "ret": 0.31915841824286073,
-      "sharpe": 2.21337114655521,
+      "vol": 0.13184702948122515,
+      "ret": 0.16710233718648998,
+      "sharpe": 0.9829750256523238,
       "weights": {
-        "TATE.L": 0.1,
-        "PTEC.L": 0.1,
-        "GLEN.L": 0.1,
-        "MNTN.L": 0.1,
-        "RIO.L": 0.1,
-        "MTO.L": 0.1,
-        "ROR.L": 0.1,
-        "HSBA.L": 0.1,
-        "HANA.L": 0.1,
-        "BGEO.L": 0.1
+        "TATE.L": 0.0667,
+        "PTEC.L": 0.0667,
+        "GLEN.L": 0.0667,
+        "MNTN.L": 0.0667,
+        "RIO.L": 0.0667,
+        "MTO.L": 0.0667,
+        "ROR.L": 0.0667,
+        "HSBA.L": 0.0667,
+        "HANA.L": 0.0667,
+        "BGEO.L": 0.0667,
+        "IHG.L": 0.0667,
+        "TMPL.L": 0.0667,
+        "VTY.L": 0.0667,
+        "HBR.L": 0.0667,
+        "HFG.L": 0.0667
       }
     },
     "stocks": [
       {
         "t": "TATE.L",
-        "vol": 0.40240974731868967,
+        "vol": 0.46917714104577285,
         "ret": 0.5017019727304262
       },
       {
         "t": "PTEC.L",
-        "vol": 0.40240974731868967,
+        "vol": 0.43592017977126796,
         "ret": 0.370477248801104
       },
       {
         "t": "GLEN.L",
-        "vol": 0.40240974731868967,
-        "ret": 0.22964065872585238
+        "vol": 0.40381037792382374,
+        "ret": 0.2296406502285877
       },
       {
         "t": "MNTN.L",
-        "vol": 0.40240974731868967,
+        "vol": 0.3977337948156977,
         "ret": 0.4881309926613716
       },
       {
         "t": "RIO.L",
-        "vol": 0.40240974731868967,
+        "vol": 0.3944513542008001,
         "ret": 0.07006656166001302
       },
       {
         "t": "MTO.L",
-        "vol": 0.40240974731868967,
-        "ret": 0.29881737029181643
+        "vol": 0.43574459183477365,
+        "ret": 0.29881729531153733
       },
       {
         "t": "ROR.L",
-        "vol": 0.40240974731868967,
-        "ret": 0.6102293686988369
+        "vol": 0.551841552725235,
+        "ret": 0.6102294694351945
       },
       {
         "t": "HSBA.L",
-        "vol": 0.40240974731868967,
-        "ret": 0.06242198540608745
+        "vol": 0.3906867737837316,
+        "ret": 0.06242197603703514
       },
       {
         "t": "HANA.L",
-        "vol": 0.40240974731868967,
+        "vol": 0.36186433626169684,
         "ret": 0.1896219771874007
       },
       {
         "t": "BGEO.L",
-        "vol": 0.40240974731868967,
-        "ret": 0.3704760462656981
+        "vol": 0.4071249894256349,
+        "ret": 0.37047616684893625
+      },
+      {
+        "t": "IHG.L",
+        "vol": 0.38387799374547105,
+        "ret": 0.24466465669521154
+      },
+      {
+        "t": "TMPL.L",
+        "vol": 0.3616705944187132,
+        "ret": 0.1345523817282488
+      },
+      {
+        "t": "VTY.L",
+        "vol": 0.6968599054918992,
+        "ret": -1.6789857941349275
+      },
+      {
+        "t": "HBR.L",
+        "vol": 0.4344736092333363,
+        "ret": 0.28387637300962043
+      },
+      {
+        "t": "HFG.L",
+        "vol": 0.38856436529673866,
+        "ret": 0.3308431295975899
       }
     ],
     "rf": 0.0375,

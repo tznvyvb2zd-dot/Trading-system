@@ -104,7 +104,7 @@ DROP = {"PLC", "LIMITED", "LTD", "ORD", "THE", "GROUP", "HOLDINGS", "HOLDING", "
 
 
 def norm(s):
-    s = str(s).upper().replace("&", " AND ")
+    s = str(s).upper().replace("&", " AND ").replace(".", "")          # "P.L.C." -> "PLC"
     s = re.sub(r"\(.*?\)", " ", s)
     s = re.sub(r"\b(ORD|ORDINARY)\b.*$", " ", s)                  # drop share-class tails ("ORD 10P")
     s = re.sub(r"[^A-Z0-9 ]", " ", s)

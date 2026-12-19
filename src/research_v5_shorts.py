@@ -47,10 +47,11 @@ def fca_download():
     urls = list(FCA_GUESSES)
     try:
         html = requests.get(FCA_PAGE, headers=UA, timeout=60).text
-        for h in re.findall(r'href="([^"]+\.xlsx?)"', html):
-            u = h if h.startswith("http") else "https://www.fca.org.uk" + h
-            if "short" in u.lower() and u not in urls:
-                urls.insert(0, u)
+        links = [h if h.startswith("http") else "https://www.fca.org.uk" + h
+                 for h in re.findall(r'href="([^"]+\.xlsx?)"', html)]
+        ts.log(f"FCA page spreadsheet links: {links}")
+        daily = [u for u in links if "daily" in u.lower() and "short" in u.lower()]   # the per-holder history file
+        urls = list(dict.fromkeys(daily + urls))
     except Exception as e:  # noqa: BLE001
         ts.log(f"FCA page fetch failed: {e}")
     for u in urls:
@@ -72,6 +73,7 @@ def fca_parse(content):
     sheets = pd.read_excel(io.BytesIO(content), sheet_name=None, header=None)
     frames = []
     for name, raw in sheets.items():
+        ts.log(f"FCA sheet '{name}' first rows: {raw.head(3).values.tolist()}")
         hdr = next((i for i in range(min(15, len(raw)))
                     if any("isin" in str(x).lower() for x in raw.iloc[i].values)), None)
         if hdr is None:
@@ -88,6 +90,8 @@ def fca_parse(content):
         out["sheet"] = name
         frames.append(out.dropna(subset=["isin", "pct", "date"]))
         ts.log(f"FCA sheet '{name}': {len(frames[-1])} rows, {frames[-1]['date'].min().date()} to {frames[-1]['date'].max().date()}")
+    if not frames:
+        raise RuntimeError("no FCA sheet with holder/issuer/ISIN/position/date columns")
     pos = pd.concat(frames, ignore_index=True)
     for c in ["holder", "issuer", "isin"]:
         pos[c] = pos[c].astype(str).str.strip()
@@ -260,3 +264,4 @@ if __name__ == "__main__":
     out = {"data": INFO, "results": score("v5shorts", list(specs))}
     (OUT / "shorts_results.json").write_text(json.dumps(out, indent=2, default=str))
     ts.log("saved research/v5/shorts_results.json")
+    print("RESULTS_JSON " + json.dumps(out, default=str), flush=True)      # also in the log (branch runs can't push)

@@ -1,14 +1,23 @@
-"""Builds docs/index.html: dark, app-style (tabbed) live dashboard for the UK (FTSE 350) system. Plotly via CDN."""
+"""Builds docs/index.html: a single guided, scrolling dashboard for the UK (FTSE 350) system.
+
+The page reads top to bottom like a story: how am I doing → how is the model doing → what to do today →
+what I own → track record → learning tools. Every piece of jargon is a tappable word that opens a plain-English
+explanation. Plotly via CDN.
+"""
 from __future__ import annotations
 
 import json
 from html import escape
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
 REPO = "https://github.com/tznvyvb2zd-dot/Trading-system"
 EDIT_URL = f"{REPO}/edit/main/docs/my_portfolio.json"
+NAMES_CSV = Path(__file__).resolve().parents[1] / "research" / "company_names.csv"
+CHECKPOINT = "2027-02-26"          # first proper look at the live record (agreed: ~end of Feb 2027)
 
 # dark-mode chart colours (validated categorical steps for dark surfaces)
 BASE = {"Logistic regression": "#3987e5", "LightGBM": "#d95926", "Ensemble": "#199e70",
@@ -37,10 +46,10 @@ def legend_name(s):
     return {"Equal-weight (all)": "Equal-weight", "Random 10 stocks (typical)": "Random 10 (typical)"}.get(s, s)
 
 
-def _style(fig, title, h=320, legend_cols=False):
+def _style(fig, title, h=320, legend_cols=False, top=44):
     fig.update_layout(title=dict(text=title, x=0, font=dict(size=14, color=TEXT)), height=h, template="plotly_dark",
                       font=dict(family="Inter,system-ui,-apple-system,Segoe UI,sans-serif", color=MUTED, size=11.5),
-                      margin=dict(l=46, r=10, t=44, b=28), hovermode="x unified", paper_bgcolor=CARD, plot_bgcolor=CARD,
+                      margin=dict(l=46, r=10, t=top, b=28), hovermode="x unified", paper_bgcolor=CARD, plot_bgcolor=CARD,
                       hoverlabel=dict(bgcolor="#1B2333", bordercolor=LINE, font=dict(color=TEXT)),
                       legend=dict(orientation="h", y=-0.16, font=dict(size=10.5, color=MUTED)))
     fig.update_xaxes(gridcolor=LINE, linecolor=LINE, zeroline=False)
@@ -52,8 +61,8 @@ def _style(fig, title, h=320, legend_cols=False):
                        default_width="100%", default_height=f"{h}px")
 
 
-def _pct(x, sign=True):
-    return "–" if x is None else (f"{x:+.2%}" if sign else f"{x:.1%}")
+def _pct(x, sign=True, dp=2):
+    return "–" if x is None else (f"{x:+.{dp}%}" if sign else f"{x:.{dp}%}")
 
 
 def _cls(x):
@@ -61,7 +70,7 @@ def _cls(x):
 
 
 def _table(rows, cols):
-    head = "".join(f"<th>{escape(c)}</th>" for c, _ in cols)
+    head = "".join(f"<th>{c}</th>" for c, _ in cols)
     body = "".join("<tr>" + "".join(f"<td>{fn(r)}</td>" for _, fn in cols) + "</tr>" for r in rows)
     return f"<div class='tw'><table class='tbl'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
 
@@ -71,77 +80,304 @@ def _badge(r, buffer):
     return f"<span class='badge {cls}'>#{r}</span>"
 
 
+def T(key, label):
+    """A tappable jargon word: opens the plain-English explanation for `key` (see GLOSS in the JS)."""
+    return f"<button type='button' class='term' data-g='{key}'>{label}</button>"
+
+
+def _names():
+    try:
+        d = pd.read_csv(NAMES_CSV)
+        clean = lambda s: str(s).replace(" Ord", "").replace(" ORD", "").strip()
+        return {t: clean(n) for t, n in zip(d["ticker"], d["long"]) if isinstance(n, str)}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _light(level):
+    return {"good": ("🟢", "good"), "ok": ("🟡", "ok"), "bad": ("🔴", "bad")}[level]
+
+
+def _model_health(results, bt, nav):
+    """Everything the 'How is the model doing?' section needs, in plain numbers."""
+    v, paper = results["verdict"], results["paper"]
+    model = results["model"]
+    out = {}
+    # how much a 10-stock portfolio normally wanders away from the FTSE 100 by luck alone (yearly tracking error),
+    # measured on the backtest; fall back to a typical 12%
+    te = 0.12
+    try:
+        m = pd.Series(bt["growth"][f"{model} · daily check"]); f = pd.Series(bt["growth"]["FTSE 100 tracker"])
+        idx = pd.to_datetime(m.index)
+        per_year = len(idx) / max((idx[-1] - idx[0]).days / 365.25, 1e-9)
+        act = (m.pct_change() - f.pct_change()).dropna()
+        if len(act) > 20:
+            te = float(act.std() * np.sqrt(per_year))
+    except Exception:  # noqa: BLE001
+        pass
+    out["te"] = te
+
+    # live record: gap vs the FTSE 100 since the paper portfolio began
+    gap_series, days = [], 0
+    if len(nav):
+        b = nav.iloc[0]
+        rows = nav.to_dict("records")
+        for i, r in enumerate(rows):
+            g = r["portfolio_gbp"] / b["portfolio_gbp"] - r["FTSE 100 tracker"] / b["FTSE 100 tracker"]
+            gap_series.append([r["date"], round(g, 5), i])
+        days = len(rows) - 1
+    gap = gap_series[-1][1] if gap_series else 0.0
+    band = te * np.sqrt(max(days, 1) / 252)
+    out.update(gap_series=gap_series, days=days, gap=gap, band=band, band2=2 * band)
+
+    start = pd.Timestamp(paper["start_date"])
+    last = pd.Timestamp(results["market_date"])
+    cp = pd.Timestamp(CHECKPOINT)
+    total = int(np.busday_count(start.date(), cp.date()))
+    left = max(int(np.busday_count(last.date(), cp.date())), 0)
+    out.update(checkpoint=cp.strftime("%-d %b %Y"), cp_total=max(total, 1), cp_left=left,
+               cp_band2=2 * te * np.sqrt(max(total, 1) / 252))
+
+    # picks: how many current holdings have beaten the FTSE 100 since they were bought
+    beat, n = 0, 0
+    per = {}
+    if len(nav):
+        f100 = nav.set_index("date")["FTSE 100 tracker"]
+        for h in results["holdings"]:
+            since = f100[f100.index >= h["entry_date"]]
+            fr = float(since.iloc[-1] / since.iloc[0] - 1) if len(since) else 0.0
+            per[h["ticker"]] = fr
+            n += 1
+            beat += h["return_since_entry"] > fr
+    out.update(pick_beat=beat, pick_n=n, per_f100=per)
+
+    # backtest year-by-year vs FTSE 100
+    yrs, mine, f100y = [], [], []
+    try:
+        ym, yf_ = bt["yearly"][f"{model} · daily check"], bt["yearly"]["FTSE 100 tracker"]
+        first = str((bt.get("period") or ["0000"])[0])[:4]
+        cur = str(results["market_date"])[:4]
+        for y in sorted(ym):
+            if y in yf_ and y not in (first, cur) and ym[y] is not None and yf_[y] is not None:
+                yrs.append(y); mine.append(ym[y]); f100y.append(yf_[y])
+    except Exception:  # noqa: BLE001
+        pass
+    out.update(years=yrs, yr_model=mine, yr_f100=f100y, yr_won=sum(a > b for a, b in zip(mine, f100y)))
+
+    auc = (bt.get("auc") or results.get("backtest", {}).get("auc") or {}).get(model)
+    out["auc"] = auc
+    try:
+        out["maxdd"] = bt["table"][f"{model} · daily check"]["Max drawdown"]
+        out["maxdd_f100"] = bt["table"]["FTSE 100 tracker"]["Max drawdown"]
+    except Exception:  # noqa: BLE001
+        out["maxdd"], out["maxdd_f100"] = None, None
+    out["sharpe"], out["sharpe_f100"], out["sharpe_f250"] = v["model_sharpe"], v["ftse100_sharpe"], v["ftse250_sharpe"]
+    out["beats_random"] = v.get("beats_random_share")
+    out["random_median"] = v.get("random_median_sharpe")
+    return out
+
+
+def _health_html(mh, buffer):
+    """The 'How is the model doing?' section: headline, scorecard tiles and the luck-or-skill chart."""
+    gap, b1, b2, days = mh["gap"], mh["band"], mh["band2"], mh["days"]
+    if days < 5:
+        head, sub, lvl = "Just started", "The model has only been live for a few days. Check back in a couple of weeks.", "ok"
+    elif gap > b2:
+        head, lvl = "Ahead of the market, more than luck would usually explain", "good"
+        sub = (f"After {days} trading days the model is <b class='pos'>{gap:+.1%}</b> ahead of the FTSE 100. That's outside the "
+               f"normal luck range (±{b2:.1%}), which is an encouraging sign, though one good run isn't proof.")
+    elif gap < -b2:
+        head, lvl = "Behind the market, by more than bad luck usually explains", "bad"
+        sub = (f"After {days} trading days the model is <b class='neg'>{gap:+.1%}</b> behind the FTSE 100. That's outside the "
+               f"normal luck range (±{b2:.1%}). Worth watching closely, and a reason to question the model at the checkpoint.")
+    else:
+        lead = "ahead of" if gap >= 0 else "behind"
+        head, lvl = "Too early to tell: it's within normal luck", "ok"
+        sub = (f"After {days} trading days the model is <b class='{_cls(gap)}'>{abs(gap):.1%} {lead}</b> the FTSE 100. "
+               f"Any 10-stock portfolio usually wanders up to ±{b2:.1%} away from the market over this time by luck alone, "
+               "so this says nothing yet about whether the model is any good.")
+    em, _ = _light(lvl)
+    done = mh["cp_total"] - mh["cp_left"]
+    pct = min(max(done / mh["cp_total"], 0), 1)
+
+    def tile(level, title, value, line, more):
+        e, c = _light(level)
+        return (f"<details class='tile {c}'><summary><div class='tile-t'>{e} {title}</div><div class='tile-v'>{value}</div>"
+                f"<div class='tile-l'>{line}</div><div class='tile-more'>Tap to learn more ▾</div></summary>"
+                f"<div class='tile-x'>{more}</div></details>")
+
+    tiles = []
+    lv = "good" if gap > b2 else ("bad" if gap < -b2 else "ok")
+    tiles.append(tile(lv, "Live vs the market", f"<span class='{_cls(gap)}'>{gap:+.1%}</span>",
+                      f"vs the {T('ftse100', 'FTSE 100')} over {days} trading days",
+                      f"The paper portfolio's return minus what the same money in a FTSE 100 tracker would have made. "
+                      f"Luck alone usually moves this by up to ±{b2:.1%} over {days} trading days (see the {T('luck', 'luck range')} chart below), "
+                      "so only a gap bigger than that hints at real skill."))
+    pb, pn = mh["pick_beat"], mh["pick_n"]
+    lv = "good" if pn and pb / pn >= 0.6 else ("ok" if pn and pb / pn >= 0.4 else "bad")
+    tiles.append(tile(lv, "Picks beating the market", f"{pb} of {pn}",
+                      "current holdings ahead of the FTSE 100 since bought",
+                      "For each stock it holds, did it rise more (or fall less) than the FTSE 100 since the day it was bought? "
+                      "A coin-flipping model would score about half. Over a few weeks this jumps around a lot."))
+    auc = mh["auc"]
+    if auc is not None:
+        lv = "good" if auc >= 0.515 else ("ok" if auc > 0.503 else "bad")
+        tiles.append(tile(lv, "Prediction skill", f"{auc * 100:.1f} in 100",
+                          f"right calls ({T('auc', 'AUC')}); a coin flip gets 50",
+                          f"In the backtest, when the model said one stock would beat another over the next month it was right "
+                          f"{auc * 100:.1f}% of the time. That sounds tiny, but in stock-picking a couple of points above 50 is a real edge "
+                          "if it holds up, because it's applied to hundreds of choices."))
+    s, s1, s2 = mh["sharpe"], mh["sharpe_f100"], mh["sharpe_f250"]
+    lv = "good" if s > max(s1, s2) else ("ok" if s > min(s1, s2) else "bad")
+    won, ny = mh["yr_won"], len(mh["years"])
+    tiles.append(tile(lv, "Track record (backtest)", f"{s:.2f} vs {s1:.2f}",
+                      f"{T('sharpe', 'Sharpe')} vs FTSE 100 · won {won} of {ny} years",
+                      f"Replaying the rules over {ny}+ years of real FTSE 350 prices, after stamp duty and costs, the model earned "
+                      f"more return per unit of risk than the FTSE 100 ({s1:.2f}) and FTSE 250 ({s2:.2f}). It beat the FTSE 100 in "
+                      f"{won} of {ny} full years. {T('backtest', 'Backtests')} usually look better than real life."))
+    br = mh["beats_random"]
+    if br is not None:
+        lv = "good" if br >= 0.9 else ("ok" if br >= 0.7 else "bad")
+        tiles.append(tile(lv, "Honesty check", f"beats {br:.0%}",
+                          f"of random 10-stock portfolios ({T('honesty', 'why?')})",
+                          f"The same rules were run with randomly chosen stocks. The model beat {br:.0%} of them "
+                          f"(a typical random one scored Sharpe {mh['random_median']:.2f}). If the model were no better than "
+                          "luck, it would beat only about half."))
+    dd, dd1 = mh["maxdd"], mh["maxdd_f100"]
+    if dd is not None:
+        tiles.append(tile("ok", "Worst fall to expect", f"<span class='neg'>{dd:.0%}</span>",
+                          f"biggest {T('drawdown', 'drop')} in the backtest (FTSE 100: {dd1:.0%})",
+                          "The deepest peak-to-bottom fall in the backtest. A strategy can be good and still lose this much at some "
+                          "point, so only invest money you could leave alone through a fall like that."))
+
+    return f"""
+  <div class="card glow verdict-card {lvl}">
+    <div class="kicker">The verdict so far</div>
+    <div class="verdict-h">{em} {head}</div>
+    <p class="verdict-p">{sub}</p>
+    <div class="cp"><div class="cp-l"><span>First proper checkpoint: <b>{mh['checkpoint']}</b></span>
+      <span class="muted">{mh['cp_left']} trading days to go</span></div>
+      <div class="bar"><div style="width:{pct * 100:.0f}%"></div></div>
+      <p class="muted small">By then, a gap of more than about ±{mh['cp_band2']:.0%} from the FTSE 100 would start to mean something.
+      Even then, judging a stock-picker properly takes years, which is why the {T('backtest', 'backtest')} matters too.</p></div>
+  </div>
+  <div class="tiles">{''.join(tiles)}</div>
+  <div class="card plot"><div id="gapChart"></div>
+    <p class="muted small pad">The blue line is how far the model is ahead (above 0) or behind (below 0) the FTSE 100. The shaded
+    funnel is the {T('luck', 'luck range')}: where a portfolio with no skill at all would usually land. It widens over time because luck adds
+    up. Only a line that escapes the funnel tells you something.</p></div>
+  <div class="card plot"><div id="yearChart"></div>
+    <p class="muted small pad">Each bar is one full year of the {T('backtest', 'backtest')}: how much more (green) or less (red) the model made
+    than the FTSE 100. Even a good model has plenty of red years.</p></div>"""
+
+
+def _holdings_html(results, mh, names, buffer):
+    rows = []
+    for h in results["holdings"]:
+        t, r = h["ticker"], h["rank_today"]
+        nm, f = escape(names.get(t, t.replace(".L", ""))), mh["per_f100"].get(t)
+        ret = h["return_since_entry"]
+        safe = "safe" if r <= buffer else "in the sell zone"
+        zone = ("in the model's top 10: a favourite" if r <= 10 else
+                f"inside the top {buffer}, so it's kept" if r <= buffer else
+                f"below the #{buffer} sell line today. It's sold only if its 10-day average rank stays below the line "
+                "and the swap is worth the tax")
+        vs = "" if f is None else (f" The FTSE 100 did {_pct(f, dp=1)} over the same time, so this pick is "
+                                   f"<b class='{_cls(ret - f)}'>{'ahead' if ret >= f else 'behind'}</b> by {abs(ret - f):.1%}.")
+        meter = max(0.0, min(1.0, 1 - (r - 1) / 350))
+        mcls = "b-top" if r <= 10 else ("b-mid" if r <= buffer else "b-out")
+        rows.append(f"""<details class="hold"><summary>
+      <div class="h-l"><b>{escape(t.replace('.L', ''))}</b><span class="muted">{nm}</span></div>
+      <div class="h-r">{_badge(r, buffer)}<span class="{_cls(ret)}">{_pct(ret, dp=1)}</span></div></summary>
+      <div class="h-x"><p>{nm} ({escape(h['sector'])}) was bought on {escape(h['entry_date'])} and is
+      <b class="{_cls(ret)}">{_pct(ret, dp=1)}</b> since.{vs}</p>
+      <p>Today the model ranks it <b>#{r}</b> of about 350, {zone}.</p>
+      <div class="meter"><div class="{mcls}" style="width:{meter * 100:.0f}%"></div><i style="left:{(1 - (buffer - 1) / 350) * 100:.0f}%"></i></div>
+      <div class="meter-l muted small"><span>#350</span><span>sell line #{buffer}</span><span>#1</span></div>
+      <p class="muted small">Paper value £{h['value_gbp']:.2f} · status: {safe}</p></div></details>""")
+    return "".join(rows)
+
+
 def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     v, model, buffer = results["verdict"], results["model"], results["buffer_rank"]
     td = results["today"]
     e = lambda x: escape(str(x))
     nm = lambda t: e(t.replace(".L", ""))
+    names = _names()
+    bt = bt or {}
+    mh = _model_health(results, bt, nav)
 
-    # ---------------- data for the in-browser tracker
+    # ---------------- data for the in-browser parts
     tot = sum(h["value_gbp"] for h in results["holdings"]) or 1
     cols = ["date", "portfolio_gbp", "FTSE 100 tracker", "FTSE 250 tracker"]
     data = {
         "nav": nav[cols].round(4).values.tolist() if len(nav) else [],
         "paper": results["paper"]["value_gbp"],
-        "holdings": [{"t": h["ticker"].replace(".L", ""), "s": h["sector"], "w": h["value_gbp"] / tot,
-                      "px": h.get("price_gbp"), "r": h["rank_today"]} for h in results["holdings"]],
-        "trades": [{"t": t["ticker"].replace(".L", ""), "a": t["action"], "c": t["change_gbp"], "why": t.get("why", "")}
-                   for t in td["trades"]],
+        "holdings": [{"t": h["ticker"].replace(".L", ""), "n": names.get(h["ticker"], ""), "s": h["sector"],
+                      "w": h["value_gbp"] / tot, "px": h.get("price_gbp"), "r": h["rank_today"]} for h in results["holdings"]],
+        "trades": [{"t": t["ticker"].replace(".L", ""), "n": names.get(t["ticker"], ""), "a": t["action"], "c": t["change_gbp"],
+                    "why": t.get("why", "")} for t in td["trades"]],
         "default": results.get("my_portfolio") or {"amount_gbp": 100, "start_date": results["paper"]["start_date"]},
         "mk": results.get("markowitz"),
         "bs": {"r": results.get("risk_free", 0.0375),
                "stocks": [{"t": h["ticker"].replace(".L", ""), "px": h.get("price_gbp"),
                            "vol": next((x["vol"] for x in ((results.get("markowitz") or {}).get("stocks") or [])
                                         if x["t"] == h["ticker"]), 0.30)} for h in results["holdings"]]},
+        "mh": {"gap": mh["gap_series"], "te": mh["te"], "years": mh["years"], "ym": mh["yr_model"], "yf": mh["yr_f100"]},
+        "buffer": buffer,
     }
     data_json = json.dumps(data).replace("</", "<\\/")
 
-    # ---------------- Today tab (static parts)
+    # ---------------- 3 · today
+    n_tr = len(td["trades"])
+    if n_tr:
+        today_h = f"🔔 {n_tr} trade{'s' if n_tr > 1 else ''} to make"
+        today_p = "The model wants to swap something. The table shows each trade sized for <b>your</b> amount."
+    else:
+        today_h = "✅ Nothing to do today"
+        today_p = (f"Every stock you hold is still in the model's top {buffer}, so you just hold. "
+                   f"The next full {T('rebalance', 're-pick')} is in {results['next_rebalance_in_trading_days']} trading days.")
+    extra = ""
     da = td.get("drop_alerts") or []
-    drops = ""
     if da:
-        drops = ("<div class='card'><div class='card-h'>⚠️ Sudden drops today</div><p class='muted small'>Down 8%+ today or 15%+ "
-                 f"since bought. Sold only if the model also ranks it below #{buffer}.</p>" + _table(da, [
-                     ("Stock", lambda a: f"<b>{nm(a['ticker'])}</b>"),
-                     ("Today", lambda a: f"<span class='{_cls(a['day'])}'>{_pct(a['day'])}</span>"),
-                     ("Since bought", lambda a: f"<span class='{_cls(a['since_entry'])}'>{_pct(a['since_entry'])}</span>"),
-                     ("Rank", lambda a: f"#{a['raw_rank']}"),
-                     ("Decision", lambda a: "<span class='pill neg'>SELL</span>" if a["sell"] else "<span class='pill warn'>HOLD</span>")])
-                 + "</div>")
+        extra += ("<div class='card'><div class='card-h'>⚠️ Sudden drops today</div><p class='muted small'>These fell 8%+ today or 15%+ "
+                  f"since bought. They're only sold if the model also ranks them below #{buffer}; otherwise the model still "
+                  "likes them and holds on.</p>" + _table(da, [
+                      ("Stock", lambda a: f"<b>{nm(a['ticker'])}</b>"),
+                      ("Today", lambda a: f"<span class='{_cls(a['day'])}'>{_pct(a['day'])}</span>"),
+                      ("Since bought", lambda a: f"<span class='{_cls(a['since_entry'])}'>{_pct(a['since_entry'])}</span>"),
+                      ("Rank", lambda a: f"#{a['raw_rank']}"),
+                      ("Decision", lambda a: "<span class='pill neg'>SELL</span>" if a["sell"] else "<span class='pill warn'>HOLD</span>")])
+                  + "</div>")
     hb = td.get("held_back") or []
     tr = results.get("tax_rule") or {}
     if hb:
-        drops += ("<div class='card'><div class='card-h'>🧾 Held back by the tax rule</div><p class='muted small'>The model "
-                  f"preferred another stock, but the expected gain didn't beat the {tr.get('hurdle', 0.007):.1%} cost of swapping "
-                  "(0.5% stamp duty + spread), so it keeps what it has.</p>" + _table(hb, [
+        extra += (f"<details class='card fold'><summary><span class='card-h'>🧾 Swaps skipped to save tax ({len(hb)})</span>"
+                  "<span class='chev'>▾</span></summary><p class='muted small'>The model slightly preferred another stock, but the "
+                  f"expected gain was smaller than the {tr.get('hurdle', 0.007):.1%} it costs to swap ({T('stamp', 'stamp duty')} + "
+                  f"spread), so the {T('taxrule', 'tax rule')} keeps what you have. Fewer trades = less money lost to costs.</p>" + _table(hb, [
                       ("Keep", lambda a: f"<b>{nm(a['keep'])}</b>"), ("Instead of", lambda a: nm(a["instead_of"])),
-                      ("Expected gain", lambda a: "–" if a["expected_gain"] is None else _pct(a["expected_gain"]))]) + "</div>")
-    ok = v["beats_ftse100"] and v["beats_ftse250"] and (v.get("beats_random_share") or 0) >= 0.9
-    verdict = (f"<div class='note {'pos' if ok else 'neg'}'><b>Backtest verdict:</b> {e(model)} with daily check "
-               f"{'beats both' if ok else 'does <b>not</b> beat both'} FTSE trackers on risk-adjusted return (Sharpe "
-               f"{v['model_sharpe']:.2f} vs FTSE 100 {v['ftse100_sharpe']:.2f} · FTSE 250 {v['ftse250_sharpe']:.2f}). "
-               + (f"<br><b>Honesty check:</b> beats {v['beats_random_share']:.0%} of 20 random 10-stock portfolios run with the "
-                  f"same rules (typical random Sharpe {v['random_median_sharpe']:.2f}). "
-                  + ("This model was fixed in advance after a test on 2012–2023 with 2024–26 held back, so it wasn't "
-                     "picked for looking good here. " if v.get("models_compared") == 1 else
-                     f"It was picked as the best of {v.get('models_compared', 6)} models, which flatters it, so treat any edge as unproven. ")
-                  if v.get("beats_random_share") is not None else "")
-               + "Treat this as a live experiment, not advice.</div>")
+                      ("Expected gain", lambda a: "–" if a["expected_gain"] is None else _pct(a["expected_gain"]))]) + "</details>")
+    lt = (results.get("last_trades") or {})
+    if lt.get("trades") and not n_tr:
+        extra += (f"<details class='card fold'><summary><span class='card-h'>🕘 Last trades ({e(lt.get('date'))})</span>"
+                  "<span class='chev'>▾</span></summary>" + _table(lt["trades"], [
+                      ("Stock", lambda a: f"<b>{nm(a['ticker'])}</b>"),
+                      ("Action", lambda a: f"<span class='pill {'neg' if a['action'] == 'SELL' else 'pos'}'>{e(a['action'])}</span>"),
+                      ("Why", lambda a: f"<span class='muted wrap'>{e(a.get('why', ''))}</span>")]) + "</details>")
 
-    # ---------------- Holdings tab
-    holdings = _table(results["holdings"], [
-        ("Stock", lambda h: f"<b>{nm(h['ticker'])}</b>"), ("Rank", lambda h: _badge(h["rank_today"], buffer)),
-        ("Since bought", lambda h: f"<span class='{_cls(h['return_since_entry'])}'>{_pct(h['return_since_entry'])}</span>"),
-        ("Paper £", lambda h: f"£{h['value_gbp']:.2f}"), ("Sector", lambda h: f"<span class='muted'>{e(h['sector'])}</span>")])
+    # ---------------- 4 · holdings
+    holdings = _holdings_html(results, mh, names, buffer)
     held = {h["ticker"] for h in results["holdings"]}
     watch = _table(results["watchlist"], [
-        ("#", lambda w: w["rank"]), ("Stock", lambda w: f"<b>{nm(w['ticker'])}</b>"),
-        ("", lambda w: "<span class='pill acc'>held</span>" if w["ticker"] in held else ""),
-        ("Score", lambda w: f"{w['score']:.3f}"), ("Sector", lambda w: f"<span class='muted'>{e(w['sector'])}</span>")])
+        ("#", lambda w: w["rank"]),
+        ("Stock", lambda w: f"<b>{nm(w['ticker'])}</b> <span class='muted'>{e(names.get(w['ticker'], ''))[:26]}</span>"),
+        ("", lambda w: "<span class='pill acc'>you own</span>" if w["ticker"] in held else ""),
+        ("Score", lambda w: f"{w['score']:.3f}")])
 
-    # ---------------- Backtest tab
+    # ---------------- 5 · track record (backtest)
     bt_html = ""
-    if bt and bt.get("growth"):
+    if bt.get("growth"):
         key = [f"{model} · daily check", f"{model} · monthly", "Random 10 stocks (typical)", "Equal-weight (all)",
                "FTSE 100 tracker", "FTSE 250 tracker"]
         key = [k for k in key if k in bt["growth"]]
@@ -152,16 +388,10 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
                                    visible=True if s in key else "legendonly",
                                    line=dict(color=c, width=2.6 if s == key[0] else 1.5, dash=d), hovertemplate="£%{y:,.0f}"))
         g.update_yaxes(type="log", tickprefix="£", dtick=0.30103, minor=dict(showgrid=False))      # gridlines at each doubling
-        bt_html += f"<div class='card plot'>{_style(g, '£100 invested · backtest on the real FTSE 350', 470, legend_cols=True)}</div>"
-        dvm = bt.get("daily_vs_monthly") or []
-        bt_html += ("<div class='card'><div class='card-h'>🔁 Does the daily check help? (Sharpe)</div>" + _table(dvm, [
-            ("Model", lambda r: f"<b>{e(SHORT.get(r['model'], r['model']))}</b>"),
-            ("Monthly", lambda r: f"{r['sharpe_monthly']:.2f}"), ("Daily check", lambda r: f"{r['sharpe_daily']:.2f}"),
-            ("No tax rule", lambda r: f"{r['sharpe_daily_no_tax_rule']:.2f}" if "sharpe_daily_no_tax_rule" in r else "–")]) +
-            "<p class='muted small'>Sharpe = return per unit of risk (higher is better), after 0.5% stamp duty + spread on every buy. "
-            "Monthly and Daily check use the tax rule (swap only if the expected gain beats the ~0.7% cost); "
-            "“No tax rule” is the daily check without it.</p></div>")
-        lab = lambda s: (SHORT.get(s.split(" · ")[0], s) + (" d" if "daily" in s else " m")) if " · " in s else \
+        bt_html += (f"<div class='card plot'>{_style(g, 'If you had put £100 in at the start of 2012', 470, legend_cols=True)}"
+                    "<p class='muted small pad'>Each gridline is a doubling. The thick blue line is today's model with the daily "
+                    "check. Tap names in the key to show or hide other strategies.</p></div>")
+        lab = lambda s: ("Model " + ("d" if "daily" in s else "m")) if " · " in s else \
             {"Equal-weight (all)": "EqW", "FTSE 100 tracker": "F100", "FTSE 250 tracker": "F250", "Random 10 stocks (typical)": "Rand"}.get(s, s)
         years = sorted({y for s in key for y in bt["yearly"].get(s, {})})
         z = [[bt["yearly"][s].get(y) for s in key] for y in years]
@@ -169,146 +399,252 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
                                   colorscale=[[0, "#e66767"], [0.5, "#1F2937"], [1, "#3987e5"]],
                                   text=[[("" if c is None else f"{c:+.0%}") for c in r] for r in z], texttemplate="%{text}",
                                   textfont=dict(color=TEXT), hovertemplate="%{x}, %{y}: %{text}<extra></extra>", showscale=False))
-        hm.update_layout(hovermode="closest"); hm.update_yaxes(autorange="reversed", type="category"); hm.update_xaxes(side="top")
-        bt_html += f"<div class='card plot'>{_style(hm, 'Return each year (blue = gain · red = loss)', 110 + 26 * len(years))}</div>"
+        hm.update_layout(hovermode="closest"); hm.update_yaxes(autorange="reversed", type="category"); hm.update_xaxes(side="top", tickangle=0, tickfont=dict(size=10))
+        bt_html += (f"<div class='card plot'>{_style(hm, 'Return each year (blue = gain · red = loss)', 130 + 26 * len(years), top=64)}"
+                    "<p class='muted small pad'>Columns: Model d = the model with daily check (what you follow), Model m = monthly only, "
+                    "Rand = a typical random 10 stocks, EqW = every FTSE 350 stock equally, F100/F250 = FTSE trackers.</p></div>")
         rows = sorted(bt["table"].items(), key=lambda kv: -kv[1]["Sharpe"])[:12]
-        bt_html += "<div class='card'><div class='card-h'>🏁 Top strategies</div>" + _table(rows, [
-            ("Strategy", lambda r: f"<b>{e(legend_name(r[0]))}</b>"), ("Sharpe", lambda r: f"{r[1]['Sharpe']:.2f}"),
-            ("CAGR", lambda r: f"<span class='{_cls(r[1]['CAGR'])}'>{r[1]['CAGR']:.1%}</span>"),
-            ("Worst fall", lambda r: f"<span class='neg'>{r[1]['Max drawdown']:.0%}</span>"),
-            ("£100 →", lambda r: f"£{r[1]['£100 grew to']:,.0f}")]) + "</div>"
+        bt_html += (f"<div class='card'><div class='card-h'>🏁 All strategies tested, best first</div>" + _table(rows, [
+            ("Strategy", lambda r: f"<b>{e(legend_name(r[0]))}</b>"), (T("sharpe", "Sharpe"), lambda r: f"{r[1]['Sharpe']:.2f}"),
+            (T("cagr", "Per year"), lambda r: f"<span class='{_cls(r[1]['CAGR'])}'>{r[1]['CAGR']:.1%}</span>"),
+            (T("drawdown", "Worst fall"), lambda r: f"<span class='neg'>{r[1]['Max drawdown']:.0%}</span>"),
+            ("£100 →", lambda r: f"£{r[1]['£100 grew to']:,.0f}")]) + "</div>")
+        dvm = bt.get("daily_vs_monthly") or []
+        if dvm:
+            bt_html += ("<div class='card'><div class='card-h'>🔁 Does checking every day help?</div>" + _table(dvm, [
+                ("Model", lambda r: f"<b>{e(SHORT.get(r['model'], r['model']))}</b>"),
+                ("Monthly", lambda r: f"{r['sharpe_monthly']:.2f}"), ("Daily check", lambda r: f"{r['sharpe_daily']:.2f}"),
+                ("No tax rule", lambda r: f"{r['sharpe_daily_no_tax_rule']:.2f}" if "sharpe_daily_no_tax_rule" in r else "–")]) +
+                f"<p class='muted small'>{T('sharpe', 'Sharpe')} for each way of running the model, after costs. “No tax rule” is the "
+                f"daily check without the {T('taxrule', 'tax rule')}: lower, which is why the rule is on.</p></div>")
         auc = ", ".join(f"{SHORT.get(k, k)} {val:.3f}" for k, val in (bt.get("auc") or {}).items())
         cov = bt.get("coverage") or {}
         cov_txt = f"{min(cov.values()):.0%}–{max(cov.values()):.0%}" if cov else "–"
         bt_html += (f"<p class='muted small'>Backtest {e(' → '.join(bt.get('period') or []))}, refreshed {e(bt.get('generated'))}. "
-                    f"Prediction accuracy (AUC, 0.50 = coin flip): {e(auc)}. Price data covers {cov_txt} of FTSE 350 members. "
-                    "Solid = daily check, dotted = monthly only. Tap legend names to show/hide lines.</p>")
+                    f"{T('auc', 'Prediction accuracy')} (0.50 = coin flip): {e(auc)}. Price data covers {cov_txt} of FTSE 350 members. "
+                    "The model was fixed in advance using 2012–2023, with 2024–26 kept locked away as a fair final test.</p>")
 
-    js = JS.replace("__BUF__", str(buffer))
+    my = results.get("my_portfolio") or {}
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <meta name="theme-color" content="{BG}"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Trading System · {e(results['market_date'])}</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script><style>{CSS}</style></head><body>
-<header class="top"><div><div class="brand">🇬🇧 Trading System</div>
-<div class="sub">FTSE 350 · prices to {e(results['market_date'])} · updated {e(results['generated_at_utc'])} UTC</div></div>
-<span class="pill {'acc' if td['type'] == 'daily check' else 'warn'}">{e(td['type'])}</span></header>
+<header class="top"><div class="top-row"><div><div class="brand">🇬🇧 Trading System</div>
+<div class="sub">FTSE 350 stock picker · prices to {e(results['market_date'])}</div></div>
+<button type="button" class="help" data-g="howitworks" aria-label="How this works">?</button></div>
+<nav class="jump" id="jump">
+  <a href="#you">💷 Me</a><a href="#model">🩺 Model</a><a href="#today">📅 Today</a><a href="#own">📊 Holdings</a>
+  <a href="#record">🧪 Track record</a><a href="#tools">🧮 Tools</a></nav></header>
 <main>
-<section id="tab-me" class="tab active">
+<div class="card welcome" id="welcome"><button type="button" class="x" id="welcomeX" aria-label="Dismiss">✕</button>
+  <b>👋 How to read this page</b><p>It goes top to bottom: how your money is doing, whether the model is any good, what to do
+  today, then the details. Words with a <span class="term demo">dotted underline</span> explain themselves when you tap them, and the
+  <b>?</b> at the top explains the whole system.</p></div>
+
+<section id="you" class="sec">
+  <div class="sec-h"><span class="num">1</span><div><h2>How is my money doing?</h2>
+    <p>Your real Trading 212 amount, grown in line with the model's picks, next to what the same money would have done in a simple index fund.</p></div></div>
   <div class="hero card glow">
-    <div class="hero-l">My portfolio</div>
+    <div class="hero-l">My portfolio today</div>
     <div id="myValue" class="hero-v">£–</div>
     <div id="myChange" class="hero-c"></div>
     <div id="mySince" class="muted small"></div>
-    <div class="chips"><div class="chip"><span>Same £ in FTSE 100</span><b id="vs100">–</b></div>
-      <div class="chip"><span>Same £ in FTSE 250</span><b id="vs250">–</b></div>
-      <div class="chip"><span>vs FTSE 100</span><b id="ahead">–</b></div></div>
+    <div id="mySentence" class="sentence"></div>
+    <div class="chips"><div class="chip"><span>Same £ in a {T('ftse100', 'FTSE 100')} fund</span><b id="vs100">–</b></div>
+      <div class="chip"><span>Same £ in a {T('ftse250', 'FTSE 250')} fund</span><b id="vs250">–</b></div>
+      <div class="chip"><span>Me vs FTSE 100</span><b id="ahead">–</b></div></div>
   </div>
-  <div class="card plot"><div id="myChart"></div><p id="myChartNote" class="muted small pad"></p></div>
-  <div class="card"><div class="card-h">💼 Your holdings at your size</div><div id="mySplit"></div>
-    <p class="muted small">Your current value split across the system's 10 holdings. Buying from scratch? Use <b>value orders</b>
-    on Trading 212 (e.g. "buy £8.50 of ROR"); about 0.6% goes on stamp duty + spread.</p></div>
-  <a class="btn" href="{EDIT_URL}" target="_blank" rel="noopener">✏️ Change my amount or start date</a>
-  <p class="muted small center">Opens GitHub: edit the numbers, tap <b>Commit changes</b>, and the dashboard updates in about a minute.
-  The tracker assumes you follow every trade.</p>
+  <div class="card plot"><div class="seg" id="range"><button data-r="all" class="on">All</button><button data-r="20">Last month</button><button data-r="5">Last week</button></div>
+    <div id="myChart"></div><p id="myChartNote" class="muted small pad"></p></div>
+  <details class="card fold"><summary><span class="card-h">💼 How much of each stock I should own</span><span class="chev">▾</span></summary>
+    <div id="mySplit"></div>
+    <p class="muted small">Your current value split across the model's 10 stocks (it holds them in equal amounts). Buying from
+    scratch? Use <b>value orders</b> on Trading 212 (e.g. "buy £8.50 of ROR"); about 0.6% goes on {T('stamp', 'stamp duty')} + spread.</p></details>
+  <a class="btn ghost" href="{EDIT_URL}" target="_blank" rel="noopener">✏️ Change my amount (£{my.get('amount_gbp', '–')}) or start date</a>
 </section>
 
-<section id="tab-today" class="tab">
-  <div class="card"><div class="card-h">📅 Today: {e(td['type'])}</div><div id="todayTrades"></div>
-    <div class="kv-row"><div><span class="muted">Next full re-pick</span><b>{results['next_rebalance_in_trading_days']} trading days</b></div>
-    <div><span class="muted">Last re-pick</span><b>{e(results['last_rebalance'])}</b></div>
-    <div><span class="muted">Model</span><b>{e(model)}</b></div></div></div>
-  {drops}{verdict}
-  <p class="muted small">Daily check: a holding is sold if its 10-day smoothed rank falls below #{buffer} (max 2 swaps a day), or if it
-  drops 8%+ in a day / 15%+ since bought <i>and</i> the model ranks it below #{buffer}. Alerts go to your phone via ntfy.</p>
+<section id="model" class="sec">
+  <div class="sec-h"><span class="num">2</span><div><h2>How is the model doing?</h2>
+    <p>A report card. Green = good sign, amber = no verdict yet or worth knowing, red = a warning. Tap any tile for the explanation.</p></div></div>
+  {_health_html(mh, buffer)}
 </section>
 
-<section id="tab-hold" class="tab">
-  <div class="card"><div class="card-h">💼 Holdings <span class="muted small">· green top 10 · amber top {buffer} · red = sell zone</span></div>{holdings}</div>
-  <div class="card"><div class="card-h">👀 Today's top 15 <span class="muted small">· 10-day smoothed</span></div>{watch}</div>
+<section id="today" class="sec">
+  <div class="sec-h"><span class="num">3</span><div><h2>What do I need to do today?</h2>
+    <p>Each weekday evening the model checks your stocks. If anything needs buying or selling, it shows here and pings your phone.</p></div></div>
+  <div class="card today-card"><div class="today-h">{today_h}</div><p>{today_p}</p><div id="todayTrades"></div>
+    <div class="kv-row"><div><span class="muted">Today's run</span><b>{e(td['type'])}</b></div>
+    <div><span class="muted">Next {T('rebalance', 're-pick')}</span><b>{results['next_rebalance_in_trading_days']} trading days</b></div>
+    <div><span class="muted">Last re-pick</span><b>{e(results['last_rebalance'])}</b></div></div></div>
+  {extra}
+  <details class="card fold"><summary><span class="card-h">⚙️ How the model decides what to trade</span><span class="chev">▾</span></summary>
+    <ol class="steps">
+      <li><b>Score every stock.</b> Each evening the model gives all ~350 FTSE 350 stocks a {T('score', 'score')} for how likely they
+      are to beat the others over the next month, then puts them in order ({T('rank', 'rank')} #1 = favourite).</li>
+      <li><b>Once a month, re-pick.</b> It aims to hold the top 10 in equal amounts, but only swaps a stock if the expected gain beats
+      the ~0.7% cost of swapping (the {T('taxrule', 'tax rule')}).</li>
+      <li><b>Every day, check.</b> A stock is sold if its {T('smoothed', '10-day average rank')} falls below #{buffer}
+      (the {T('buffer', 'sell line')}), at most {results.get('max_swaps_per_day', 2)} swaps a day.</li>
+      <li><b>Safety net.</b> If a stock drops 8%+ in a day or 15%+ since bought <i>and</i> the model ranks it below #{buffer}, it's sold.</li>
+      <li><b>You get told.</b> A phone alert arrives only when there's something to do.</li></ol></details>
 </section>
 
-<section id="tab-tools" class="tab">
-  <div class="card"><div class="card-h">📐 Efficient frontier · your 10 holdings</div>
+<section id="own" class="sec">
+  <div class="sec-h"><span class="num">4</span><div><h2>What do I own, and why?</h2>
+    <p>The 10 stocks the model holds. The badge is today's {T('rank', 'rank')}: <span class="badge b-top">green</span> top 10,
+    <span class="badge b-mid">amber</span> top {buffer} (kept), <span class="badge b-out">red</span> could be sold. Tap a stock for the story.</p></div></div>
+  <div class="card list">{holdings}</div>
+  <details class="card fold"><summary><span class="card-h">👀 Next in line: the model's current top 15</span><span class="chev">▾</span></summary>
+    <p class="muted small">If a stock is sold, the replacement comes from the top of this list. The {T('score', 'score')} is the
+    model's {T('smoothed', '10-day average')} estimate that the stock beats the typical FTSE 350 stock next month.</p>{watch}</details>
+</section>
+
+<details id="record" class="sec fold-sec"><summary class="sec-h"><span class="num">5</span><div><h2>Track record <span class="chev">▾</span></h2>
+    <p>How the same rules would have done since 2012 on real prices, after costs. Tap to open.</p></div></summary>
+  {bt_html or "<p class='muted'>Appears after the next full backtest.</p>"}
+</details>
+
+<details id="tools" class="sec fold-sec"><summary class="sec-h"><span class="num">6</span><div><h2>Learning tools <span class="chev">▾</span></h2>
+    <p>Two calculators for learning finance ideas. They don't change the model's picks. Tap to open.</p></div></summary>
+  <div class="card"><div class="card-h">📐 {T('frontier', 'Efficient frontier')} · your 10 holdings</div>
+    <p class="muted small">Could mixing your 10 stocks in different amounts give the same return with less risk? Each dot is one stock;
+    the line is the best possible mixes based on the last year.</p>
     <div id="mkChart"></div>
     <div id="mkTable"></div>
-    <p class="muted small">Markowitz on the last year of daily returns (shrunk covariance, each stock 2–25%). Uses <b>past</b> returns as
-    the forecast, which is why max-Sharpe weights jump around. <b>Backtest 2012–2023</b> (same model, Sharpe): equal 0.557 ·
-    min-volatility 0.560 (smoother: volatility 17.9%→16.4%, worst fall −41%→−36%) · max-Sharpe 0.540 · max-Sharpe with model
-    forecasts 0.528. None beat equal weights by the +0.10 bar, so the live system keeps equal weights.</p></div>
-  <div class="card"><div class="card-h">🧮 Black-Scholes option pricer</div>
+    <p class="muted small">Tested 2012–2023 (Sharpe): equal 0.557 · {T('minvol', 'min-volatility')} 0.560 (smoother: worst fall −41%→−36%)
+    · max-Sharpe 0.540. None beat equal amounts by enough to switch, so the system keeps equal amounts.</p></div>
+  <div class="card"><div class="card-h">🧮 {T('bs', 'Black-Scholes')} option pricer</div>
+    <p class="muted small">What is the right price for an option (the right, not the duty, to buy or sell a share at a set price
+    later)? Pick a stock and play with the numbers.</p>
     <div class="form">
       <label>Stock<select id="bsStock"></select></label>
       <label>Share price £<input id="bsS" type="number" step="0.01"></label>
-      <label>Strike £<input id="bsK" type="number" step="0.01"></label>
-      <label>Days to expiry<input id="bsD" type="number" value="30"></label>
-      <label>Volatility %<input id="bsV" type="number" step="0.1"></label>
+      <label>Strike £ (the set price)<input id="bsK" type="number" step="0.01"></label>
+      <label>Days until it expires<input id="bsD" type="number" value="30"></label>
+      <label>Volatility % (how jumpy)<input id="bsV" type="number" step="0.1"></label>
       <label>Interest rate %<input id="bsR" type="number" step="0.05"></label>
       <label>Dividend yield %<input id="bsQ" type="number" step="0.1" value="0"></label>
     </div>
     <div id="bsOut"></div>
-    <p class="muted small">European options, Black-Scholes-Merton. Volatility defaults to the stock's last-year volatility; rate
-    defaults to the Bank of England Bank Rate. Greeks: delta = £ change per £1 share move · gamma = delta change per £1 ·
-    vega = per 1 volatility point · theta = per day · rho = per 1% rate. A learning tool: it doesn't change the model's picks.</p></div>
-</section>
+    <p class="muted small">{T('greeks', 'What do delta, gamma, vega, theta and rho mean?')}</p></div>
+</details>
 
-<section id="tab-bt" class="tab">{verdict}{bt_html}
-  <p class="muted small">⚠️ Paper trading and research only, not financial advice. Backtests overstate real results.
-  Data: <a href="results.json">results.json</a> · <a href="{REPO}">GitHub</a></p>
-</section>
+<p class="muted small center foot">⚠️ Paper trading and research only, not financial advice. Updated {e(results['generated_at_utc'])} UTC ·
+<a href="results.json">raw data</a> · <a href="{REPO}">GitHub</a></p>
 </main>
-<nav class="tabbar" role="tablist">
-  <button class="active" data-tab="tab-me" role="tab"><span>💷</span>Portfolio</button>
-  <button data-tab="tab-today" role="tab"><span>📅</span>Today</button>
-  <button data-tab="tab-hold" role="tab"><span>📊</span>Holdings</button>
-  <button data-tab="tab-tools" role="tab"><span>🧮</span>Tools</button>
-  <button data-tab="tab-bt" role="tab"><span>🧪</span>Backtest</button>
-</nav>
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><div class="grab"></div>
+  <button type="button" class="x" id="sheetX" aria-label="Close">✕</button><h3 id="sheetT"></h3><div id="sheetB"></div></div>
 <script type="application/json" id="D">{data_json}</script>
-<script>{js}</script><script>{TOOLS_JS}</script></body></html>"""
+<script>{JS}</script><script>{TOOLS_JS}</script></body></html>"""
 
 
 CSS = """
 :root{--bg:#0B0F17;--card:#121826;--card2:#171F2F;--line:#1F2937;--text:#E6EAF2;--muted:#8B95A7;--acc:#4F8CFF;
 --pos:#2FD27A;--neg:#FF5C6C;--warn:#F5B941;color-scheme:dark}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:118px}html,body{margin:0;background:var(--bg);color:var(--text);
 font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--acc)}b{font-weight:650}
-.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;
-padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:rgba(11,15,23,.88);backdrop-filter:blur(12px);
--webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:5;background:rgba(11,15,23,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px 8px;max-width:980px;margin:0 auto}
 .brand{font-weight:700;font-size:17px;letter-spacing:.2px}.sub{color:var(--muted);font-size:11.5px;margin-top:2px}
-main{max-width:980px;margin:0 auto;padding:14px 14px 100px}
-.tab{display:none}.tab.active{display:block;animation:fade .18s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.help{width:34px;height:34px;border-radius:50%;border:1px solid rgba(79,140,255,.45);background:rgba(79,140,255,.14);color:var(--acc);
+font:700 16px Inter,system-ui,sans-serif;cursor:pointer;flex:none}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:0 12px 10px;max-width:980px;margin:0 auto;scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump a{flex:none;text-decoration:none;color:var(--muted);font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;
+border:1px solid var(--line);background:var(--card)}
+.jump a.on{color:var(--text);border-color:rgba(79,140,255,.5);background:rgba(79,140,255,.16)}
+main{max-width:980px;margin:0 auto;padding:14px 14px 40px}
+.sec{margin:6px 0 26px}
+.sec-h{display:flex;gap:12px;align-items:flex-start;margin:18px 2px 12px;list-style:none;cursor:default}
+.sec-h::-webkit-details-marker{display:none}
+.fold-sec>.sec-h{cursor:pointer}
+.num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:750;font-size:14px;
+background:var(--acc);color:#fff;margin-top:2px}
+.sec-h h2{margin:0;font-size:20px;letter-spacing:-.3px}.sec-h p{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+.fold-sec:not([open])>.sec-h{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.chev{color:var(--muted);font-size:13px;transition:transform .15s;display:inline-block}
+details[open]>summary .chev{transform:rotate(180deg)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;min-width:0}
-.card.plot{padding:6px 6px 2px;overflow:hidden}.card-h{font-weight:650;font-size:14.5px;margin:2px 0 10px}
+.card.plot{padding:6px 6px 4px;overflow:hidden}.card-h{font-weight:650;font-size:14.5px;margin:2px 0 10px;display:block}
+.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.fold>summary::-webkit-details-marker{display:none}.fold>summary .card-h{margin:0}.fold[open]>summary{margin-bottom:10px}
 .glow{background:radial-gradient(120% 140% at 0% 0%,rgba(79,140,255,.22),transparent 55%),var(--card);
 box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(79,140,255,.10)}
+.welcome{position:relative;border-color:rgba(79,140,255,.35);background:rgba(79,140,255,.07);font-size:13.5px;line-height:1.55;padding-right:40px}
+.welcome p{margin:6px 0 0;color:var(--muted)}
+.x{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:var(--card2);color:var(--muted);
+font-size:13px;cursor:pointer}
 .hero{padding:18px 16px}.hero-l{color:var(--muted);font-size:13px}
 .hero-v{font-size:42px;font-weight:750;letter-spacing:-1px;margin:2px 0;font-variant-numeric:tabular-nums}
 .hero-c{font-size:15px;font-weight:650;margin-bottom:4px}
+.sentence{margin-top:10px;font-size:14px;line-height:1.5}
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .chip{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
 .chip span{display:block;color:var(--muted);font-size:10.5px;line-height:1.3}.chip b{font-size:14px;white-space:nowrap}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.muted{color:var(--muted)}.small{font-size:12px;line-height:1.5}
-.center{text-align:center}.pad{padding:0 8px}
+.center{text-align:center}.pad{padding:0 8px}.wrap{white-space:normal}.foot{margin-top:24px}
+.term{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:help;text-decoration:underline dotted rgba(79,140,255,.85);
+text-underline-offset:3px;text-decoration-thickness:1.5px}
+.term:hover,.term:focus-visible{color:var(--acc);outline:none}
+.term.demo{cursor:default}
 .pill{display:inline-block;font-size:11.5px;font-weight:650;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
 .pill.acc{color:var(--acc);background:rgba(79,140,255,.12);border-color:rgba(79,140,255,.35)}
 .pill.warn{color:var(--warn);background:rgba(245,185,65,.12);border-color:rgba(245,185,65,.35)}
 .pill.neg{color:var(--neg);background:rgba(255,92,108,.12);border-color:rgba(255,92,108,.35)}
 .pill.pos{color:var(--pos);background:rgba(47,210,122,.12);border-color:rgba(47,210,122,.35)}
 .badge{display:inline-block;min-width:40px;text-align:center;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px}
-.b-top{color:var(--pos);background:rgba(47,210,122,.12)}.b-mid{color:var(--warn);background:rgba(245,185,65,.12)}
-.b-out{color:var(--neg);background:rgba(255,92,108,.12)}
+.b-top{color:var(--pos);background:rgba(47,210,122,.14)}.b-mid{color:var(--warn);background:rgba(245,185,65,.14)}
+.b-out{color:var(--neg);background:rgba(255,92,108,.14)}
 .tw{overflow-x:auto}.tbl{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
 .tbl th,.tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .tbl tr:last-child td{border-bottom:0}
 .tbl th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
-.note{border-radius:14px;padding:12px 14px;font-size:13px;margin-bottom:12px;border:1px solid;line-height:1.5}
-.note.pos{background:rgba(47,210,122,.08);border-color:rgba(47,210,122,.3)}
-.note.neg{background:rgba(255,92,108,.07);border-color:rgba(255,92,108,.28)}
+/* verdict + tiles */
+.kicker{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-weight:650}
+.verdict-h{font-size:21px;font-weight:750;letter-spacing:-.3px;margin:6px 0 6px;line-height:1.3}
+.verdict-p{margin:0 0 12px;font-size:14px;line-height:1.55}
+.verdict-card.good{box-shadow:inset 0 0 0 1px rgba(47,210,122,.35)}.verdict-card.bad{box-shadow:inset 0 0 0 1px rgba(255,92,108,.35)}
+.verdict-card.ok{box-shadow:inset 0 0 0 1px rgba(245,185,65,.3)}
+.cp{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.cp-l{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+.bar{height:8px;border-radius:99px;background:var(--line);margin:8px 0 4px;overflow:hidden}
+.bar div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),#8fb5ff)}
+.cp p{margin:6px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(min-width:760px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;min-width:0;border-top-width:3px}
+.tile.good{border-top-color:var(--pos)}.tile.ok{border-top-color:var(--warn)}.tile.bad{border-top-color:var(--neg)}
+.tile summary{list-style:none;cursor:pointer}.tile summary::-webkit-details-marker{display:none}
+.tile-t{font-size:12px;color:var(--muted);font-weight:600}.tile-v{font-size:22px;font-weight:750;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.tile-l{font-size:12px;color:var(--muted);line-height:1.4}
+.tile-more{font-size:11px;color:var(--acc);margin-top:6px}.tile[open] .tile-more{display:none}
+.tile-x{font-size:12.5px;line-height:1.55;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.tile[open]{grid-column:1/-1}
+/* today */
+.today-h{font-size:19px;font-weight:750;margin-bottom:4px}.today-card p{margin:4px 0 8px;font-size:14px;line-height:1.5}
+.steps{margin:0;padding-left:20px;font-size:13.5px;line-height:1.6}.steps li{margin-bottom:8px}
+/* holdings list */
+.list{padding:4px 14px}
+.hold{border-bottom:1px solid var(--line)}.hold:last-child{border-bottom:0}
+.hold summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;cursor:pointer}
+.hold summary::-webkit-details-marker{display:none}
+.h-l{min-width:0}.h-l b{display:block;font-size:14.5px}.h-l span{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-r{display:flex;align-items:center;gap:10px;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+.h-r>span:last-child{min-width:54px;text-align:right}
+.h-x{padding:0 0 12px;font-size:13.5px;line-height:1.55}.h-x p{margin:4px 0 8px}
+.meter{position:relative;height:10px;border-radius:99px;background:var(--line);margin:10px 0 4px}
+.meter div{height:100%;border-radius:99px}.meter i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);opacity:.7}
+.meter div.b-top{background:var(--pos)}.meter div.b-mid{background:var(--warn)}.meter div.b-out{background:var(--neg)}
+.meter-l{display:flex;justify-content:space-between}
+.seg{display:inline-flex;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;margin:6px 6px 0}
+.seg button{background:none;border:0;color:var(--muted);font:600 12px Inter,system-ui,sans-serif;padding:6px 10px;border-radius:9px;cursor:pointer}
+.seg button.on{background:rgba(79,140,255,.18);color:var(--text)}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 10px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
 .form input,.form select{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;
@@ -320,35 +656,146 @@ padding:9px 10px;font-size:15px;width:100%}
 .kv-row div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
 .kv-row span{display:block;font-size:11px}.kv-row b{font-size:13px;overflow-wrap:anywhere}
 .btn{display:block;text-align:center;text-decoration:none;color:#fff;font-weight:650;background:var(--acc);
-border-radius:14px;padding:13px;margin:6px 0 8px;box-shadow:0 8px 20px rgba(79,140,255,.25)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);
-background:rgba(14,19,29,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
-padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.tabbar button{background:none;border:0;color:var(--muted);font:600 11px Inter,system-ui,sans-serif;padding:6px 0;border-radius:12px;cursor:pointer}
-.tabbar button span{display:block;font-size:19px;margin-bottom:2px;filter:grayscale(1);opacity:.65}
-.tabbar button.active{color:var(--text);background:rgba(79,140,255,.13)}.tabbar button.active span{filter:none;opacity:1}
-@media(min-width:900px){.tabbar{left:50%;right:auto;transform:translateX(-50%);width:460px;bottom:16px;border:1px solid var(--line);
-border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}}
+border-radius:14px;padding:13px;margin:6px 0 8px}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid rgba(79,140,255,.45)}
+/* explanation sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#151C2B;border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+padding:10px 18px calc(22px + env(safe-area-inset-bottom));max-height:78vh;overflow-y:auto;transform:translateY(105%);
+transition:transform .22s ease;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+@media(min-width:760px){.sheet{left:50%;right:auto;width:560px;margin-left:-280px;bottom:24px;border-radius:22px;border:1px solid var(--line)}}
+.sheet.open{transform:none}.sheet-bg.open{opacity:1;pointer-events:auto}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 10px}
+.sheet h3{margin:4px 40px 8px 0;font-size:18px}.sheet p,.sheet li{font-size:14.5px;line-height:1.6;color:#CDD4E0}
+.sheet .eg{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px}
 """
 
 JS = r"""
 (function(){
 const D = JSON.parse(document.getElementById('D').textContent);
-const C = {acc:'#4F8CFF', f100:'#a3acbd', f250:'#6b7588', card:'#121826', line:'#1F2937', text:'#E6EAF2', muted:'#8B95A7'};
+const C = {acc:'#4F8CFF', pos:'#2FD27A', neg:'#FF5C6C', warn:'#F5B941', f100:'#a3acbd', f250:'#6b7588', card:'#121826',
+           line:'#1F2937', text:'#E6EAF2', muted:'#8B95A7'};
 const gbp = x => (x<0?'-':'') + '£' + Math.abs(x).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct = x => (x>=0?'+':'') + (x*100).toFixed(2) + '%';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cls = x => x>=0 ? 'pos' : 'neg';
 const fmtDate = s => { const d = new Date(s + 'T00:00:00'); return isNaN(d) ? s : d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); };
+const BUF = D.buffer;
 
-document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabbar button').forEach(x => x.classList.toggle('active', x === b));
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === b.dataset.tab));
-  document.querySelectorAll('#' + b.dataset.tab + ' .js-plotly-plot').forEach(p => window.Plotly && Plotly.Plots.resize(p));
-  window.scrollTo({top:0});
+// ---------------- plain-English explanations for every tappable word
+const GLOSS = {
+ howitworks:['How this system works', `<ol>
+  <li><b>A computer model scores ~350 UK companies</b> (the FTSE 350) every weekday evening, using patterns in recent prices, like how
+  fast a share has been rising and how jumpy it is. It learned those patterns from 2012–2023.</li>
+  <li><b>It holds its 10 favourites</b> in equal amounts. The "paper" portfolio does this with a pretend £100; your real money follows the same picks.</li>
+  <li><b>Once a month it re-picks</b>, and <b>every day it checks</b> that nothing has fallen out of favour. It avoids swapping just for
+  tiny gains, because every UK share purchase costs 0.5% stamp duty.</li>
+  <li><b>You get a phone alert</b> only when there's something to buy or sell.</li>
+  <li><b>The big question</b> is whether it actually beats just buying a FTSE 100 index fund. Section 2 answers that as honestly as the data allows.</li></ol>
+  <p class="eg">This is a learning experiment, not financial advice. Real results are usually worse than backtests.</p>`],
+ ftse100:['FTSE 100', `<p>The 100 biggest companies on the London Stock Exchange (Shell, HSBC, AstraZeneca…). A <b>FTSE 100 tracker</b> is a cheap fund
+  that simply owns all of them, so it moves with the market.</p><p>It's the yardstick here: if the model can't beat a no-effort tracker, it isn't worth the bother.</p>`],
+ ftse250:['FTSE 250', `<p>The next 250 biggest UK companies after the FTSE 100: medium-sized, more UK-focused businesses. Together, the two make the
+  <b>FTSE 350</b>, which is the pool the model picks from.</p>`],
+ sharpe:['Sharpe ratio', `<p>Return <b>per unit of risk</b>. It asks: how much did you earn above a savings account, compared with how much your
+  money bounced around along the way?</p><p class="eg">Higher is better. Around 0.3–0.4 is typical for the UK stock market. 0.5+ over many years is good. Above 1 for long is rare.</p>
+  <p>It's the main score for this model because a strategy that makes the same money with smaller swings is better: you're less likely to panic and sell at the bottom.</p>`],
+ auc:['Prediction accuracy (AUC)', `<p>If you take two random stocks, one that went on to beat the market and one that didn't, how often does the
+  model rank the winner higher?</p><p class="eg">0.50 = a coin flip. 0.52 means right 52 times in 100.</p><p>That sounds small, but share prices are mostly
+  random. A small, reliable edge, applied over hundreds of decisions, is what professional quant funds live on.</p>`],
+ rank:['Rank', `<p>Every evening the model puts all ~350 stocks in order of how likely it thinks they are to beat the others over the next month.
+  <b>#1</b> is its favourite, <b>#350</b> its least favourite.</p><p>It owns roughly the top 10, keeps any holding that stays in the top ${BUF}, and sells ones that slip below.</p>`],
+ buffer:['The sell line', `<p>A holding is only sold once its average rank drops below <b>#${BUF}</b>, not as soon as it leaves the top 10.</p>
+  <p>Why? Every swap costs about 0.7%. Rankings wobble day to day, so selling at #11 would mean constant, expensive trading for no real reason.</p>`],
+ stamp:['Stamp duty', `<p>A UK tax of <b>0.5%</b> on every UK share you buy (£5 on £1,000). Selling is tax-free. Add the "spread" (the small gap
+  between the buy and sell price) and each swap costs around 0.6–0.7%.</p><p>That's why the model avoids swapping for small gains.</p>`],
+ taxrule:['The tax rule', `<p>The model only swaps a stock if it expects the new one to gain <b>more than the ~0.7% cost</b> of swapping.</p>
+  <p class="eg">Example: the model prefers stock B over A, but only by an expected 0.3%. Swapping would cost 0.7%, so you'd be 0.4% worse off. It keeps A.</p>
+  <p>This cut trading from about 330 to 27 trades a year in testing.</p>`],
+ rebalance:['Re-pick (rebalance)', `<p>Once a month the model looks afresh at its top 10 and swaps out anything it no longer rates, as long as the swap is worth the tax.
+  Between re-picks, the daily check only sells stocks that have clearly fallen out of favour.</p>`],
+ drawdown:['Worst fall (drawdown)', `<p>The biggest drop from a high point to the low point that followed, before it recovered.</p>
+  <p class="eg">−45% means £100 that had grown to £200 fell to £110 at the worst moment.</p><p>Every stock strategy has these. The question is whether you could sit through it without selling.</p>`],
+ cagr:['Return per year (CAGR)', `<p>The steady yearly growth rate that would get you from the starting amount to the final amount.
+  Real years are bumpy: some +20%, some −15%. This is the smooth average.</p>`],
+ vol:['Volatility', `<p>How much the value jumps around, as a yearly percentage. 18% means a typical year might be roughly 18% better or worse than average.</p>`],
+ backtest:['Backtest', `<p>Replaying the exact rules on <b>past</b> prices to see what would have happened, including stamp duty and costs.</p>
+  <p>It's the best evidence available, but it flatters: real life has surprises the past didn't. This model was designed using 2012–2023 only, then
+  tested once on 2024–26 data it had never seen, which makes the result more trustworthy.</p>`],
+ honesty:['The honesty check', `<p>Could a monkey with a dartboard have done as well? The same rules (10 stocks, same costs, same trading) were run
+  on 20 portfolios of <b>random</b> stocks.</p><p>If the model is skilful it should beat almost all of them. If it beats about half, its results are just luck.</p>`],
+ luck:['The luck range', `<p>Even with zero skill, a 10-stock portfolio drifts away from the FTSE 100 purely by chance. The funnel shows how far that drift
+  usually goes after a given number of days, measured on 15 years of data.</p>
+  <p class="eg">Darker band: where a no-skill portfolio lands about 2 times in 3. Lighter band: about 19 times in 20.</p>
+  <p>So a model 3% behind after a month is completely normal. Only being outside the light band for a while really tells you something.</p>`],
+ score:['Score', `<p>The model's estimated chance (0 to 1) that a stock beats the typical FTSE 350 stock over the next month. 0.55 means 55%.</p>
+  <p>Numbers barely above 0.5 are normal: no one can predict shares with confidence. What matters is that the top-scored stocks do better on average.</p>`],
+ smoothed:['10-day average', `<p>Scores and ranks are averaged over the last 10 trading days so one odd day doesn't trigger a sale. It stops the model
+  over-reacting and running up stamp duty.</p>`],
+ frontier:['Efficient frontier', `<p>From investing theory (Harry Markowitz, 1952): for any level of risk there's a best mix of your stocks that gives the
+  most return. Plot those best mixes and you get a curve: the frontier.</p><p>Mixes below the curve are wasting risk. It relies on past returns, which are a poor guide to the future.</p>`],
+ minvol:['Minimum volatility', `<p>The mix of your stocks with the smallest swings, ignoring return. It leans towards calmer, less correlated stocks.</p>`],
+ bs:['Black-Scholes', `<p>The famous 1973 formula for the fair price of an <b>option</b>: a contract giving the right (but not the duty) to buy (a <b>call</b>)
+  or sell (a <b>put</b>) a share at a set price (the <b>strike</b>) before a date.</p><p>Options cost more when the share is jumpier or there's longer to go,
+  because there's more chance of a big move in your favour.</p>`],
+ greeks:['The Greeks', `<ul><li><b>Delta</b>: how much the option price moves when the share moves £1.</li><li><b>Gamma</b>: how fast delta itself changes.</li>
+  <li><b>Vega</b>: price change if volatility rises 1 point.</li><li><b>Theta</b>: how much value it loses each day as time runs out.</li>
+  <li><b>Rho</b>: price change if interest rates rise 1%.</li></ul>`],
+};
+const sheet = document.getElementById('sheet'), bg = document.getElementById('sheetBg');
+let lastFocus = null;
+function openSheet(k){
+  const g = GLOSS[k]; if (!g) return;
+  document.getElementById('sheetT').textContent = g[0];
+  document.getElementById('sheetB').innerHTML = g[1];
+  lastFocus = document.activeElement;
+  sheet.classList.add('open'); bg.classList.add('open'); sheet.scrollTop = 0;
+  document.getElementById('sheetX').focus();
+}
+function closeSheet(){ sheet.classList.remove('open'); bg.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-g]');
+  if (t) { ev.preventDefault(); ev.stopPropagation(); openSheet(t.dataset.g); }
+}, true);
+bg.addEventListener('click', closeSheet);
+document.getElementById('sheetX').addEventListener('click', closeSheet);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeSheet(); });
+
+// ---------------- welcome card (remembered once dismissed)
+const W = document.getElementById('welcome');
+try { if (localStorage.getItem('ts-welcome') === 'off') W.remove(); } catch(e) {}
+document.getElementById('welcomeX')?.addEventListener('click', () => { W.remove(); try { localStorage.setItem('ts-welcome','off'); } catch(e) {} });
+
+// ---------------- jump bar: opens folded sections, highlights where you are
+const links = [...document.querySelectorAll('#jump a')];
+links.forEach(a => a.addEventListener('click', () => {
+  const el = document.querySelector(a.getAttribute('href'));
+  if (el && el.tagName === 'DETAILS') el.open = true;
+}));
+const secs = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+function onScroll(){
+  let cur = secs[0];
+  secs.forEach(s => { if (s.getBoundingClientRect().top < 140) cur = s; });
+  links.forEach(a => {
+    const on = a.getAttribute('href') === '#' + cur.id;
+    if (on && !a.classList.contains('on')) a.scrollIntoView({inline:'center', block:'nearest'});
+    a.classList.toggle('on', on);
+  });
+}
+document.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+// charts inside folded sections need a resize when opened
+document.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => {
+  if (d.open && window.Plotly) d.querySelectorAll('.js-plotly-plot').forEach(p => Plotly.Plots.resize(p));
 }));
 
+const LAYOUT = (title, extra) => Object.assign({paper_bgcolor:C.card, plot_bgcolor:C.card, margin:{l:48,r:10,t:36,b:28},
+  title:{text:title, x:0, font:{size:14, color:C.text}}, font:{family:'Inter,system-ui,sans-serif', color:C.muted, size:11.5},
+  legend:{orientation:'h', y:-0.2}, hoverlabel:{bgcolor:'#1B2333', bordercolor:C.line, font:{color:C.text}}}, extra);
+
+// ---------------- 1 · my money
+let CFG = D.default, RANGE = 'all';
 function render(cfg){
+  CFG = cfg;
   const amt = +cfg.amount_gbp || 0, start = String(cfg.start_date || '');
   const rows = D.nav.filter(r => r[0] >= start);
   let series = [];
@@ -359,31 +806,34 @@ function render(cfg){
   const last = series.length ? series[series.length-1] : {me:amt, f100:amt, f250:amt};
   const ch = last.me - amt, r = amt ? ch/amt : 0;
   document.getElementById('myValue').textContent = gbp(last.me);
-  document.getElementById('myChange').innerHTML = `<span class="${cls(ch)}">${ch>=0?'▲':'▼'} ${gbp(Math.abs(ch))} · ${pct(r)}</span>`;
+  document.getElementById('myChange').innerHTML = `<span class="${cls(ch)}">${ch>=0?'▲':'▼'} ${gbp(Math.abs(ch))} · ${pct(r)}</span> <span class="muted small">since you started</span>`;
   document.getElementById('mySince').textContent = `Started with ${gbp(amt)} on ${fmtDate(start)}` +
     (series.length ? '' : ' · tracking begins at the first market close on/after this date');
   document.getElementById('vs100').textContent = gbp(last.f100);
   document.getElementById('vs250').textContent = gbp(last.f250);
   const ah = last.me - last.f100, a = document.getElementById('ahead');
   a.textContent = (ah>=0?'+':'-') + gbp(Math.abs(ah)); a.className = cls(ah);
+  document.getElementById('mySentence').innerHTML = !series.length ? '' :
+    `In plain English: you have <b class="${cls(ch)}">${ch>=0?'made':'lost'} ${gbp(Math.abs(ch))}</b>. A FTSE 100 fund would have ` +
+    `${last.f100>=amt?'made':'lost'} ${gbp(Math.abs(last.f100-amt))}, so following the model has left you ` +
+    `<b class="${cls(ah)}">${gbp(Math.abs(ah))} ${ah>=0?'better':'worse'} off</b>. Over a few weeks that's mostly luck; see section 2.`;
 
   const el = document.getElementById('myChart'), note = document.getElementById('myChartNote');
-  if (window.Plotly && series.length >= 2) {
-    const x = series.map(s => s.d);
+  const view = RANGE === 'all' ? series : series.slice(-(+RANGE + 1));
+  if (window.Plotly && view.length >= 2) {
+    const x = view.map(s => s.d);
     el.style.height = '300px';
-    Plotly.newPlot(el, [
-      {x, y:series.map(s=>s.me), name:'My portfolio', mode:'lines+markers', line:{color:C.acc, width:3, shape:'spline'},
+    Plotly.react(el, [
+      {x, y:view.map(s=>s.me), name:'My portfolio', mode:'lines+markers', line:{color:C.acc, width:3, shape:'spline'},
        marker:{size:6}, hovertemplate:'£%{y:,.2f}'},
-      {x, y:series.map(s=>s.f100), name:'FTSE 100 tracker', mode:'lines', line:{color:C.f100, width:1.6, dash:'dash'}, hovertemplate:'£%{y:,.2f}'},
-      {x, y:series.map(s=>s.f250), name:'FTSE 250 tracker', mode:'lines', line:{color:C.f250, width:1.6, dash:'dashdot'}, hovertemplate:'£%{y:,.2f}'}
-    ], {height:300, paper_bgcolor:C.card, plot_bgcolor:C.card, margin:{l:48,r:10,t:36,b:28}, hovermode:'x unified',
-        title:{text:'My portfolio vs the same £ in FTSE trackers', x:0, font:{size:14, color:C.text}},
-        font:{family:'Inter,system-ui,sans-serif', color:C.muted, size:11.5}, legend:{orientation:'h', y:-0.2},
-        hoverlabel:{bgcolor:'#1B2333', bordercolor:C.line, font:{color:C.text}},
+      {x, y:view.map(s=>s.f100), name:'FTSE 100 fund', mode:'lines', line:{color:C.f100, width:1.6, dash:'dash'}, hovertemplate:'£%{y:,.2f}'},
+      {x, y:view.map(s=>s.f250), name:'FTSE 250 fund', mode:'lines', line:{color:C.f250, width:1.6, dash:'dashdot'}, hovertemplate:'£%{y:,.2f}'},
+      {x, y:x.map(() => amt), name:'What you put in', mode:'lines', line:{color:C.line, width:1}, hoverinfo:'skip'}
+    ], LAYOUT('My money vs the same £ in index funds', {height:300, hovermode:'x unified',
         xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
-        yaxis:{tickprefix:'£', gridcolor:C.line, linecolor:C.line, zeroline:false, autorange:true, rangemode:'normal'}},
+        yaxis:{tickprefix:'£', gridcolor:C.line, linecolor:C.line, zeroline:false}}),
       {displayModeBar:false, responsive:true});
-    note.textContent = '';
+    note.textContent = 'Above the grey line = you have more than you put in. Blue above dashed = beating the market.';
   } else {
     el.style.height = '0px';
     note.innerHTML = '📈 <b>Your chart starts soon.</b> It appears after two market closes from your start date (the system updates every weekday evening).';
@@ -391,23 +841,56 @@ function render(cfg){
 
   const value = last.me;
   document.getElementById('mySplit').innerHTML = D.holdings.length ? `<div class='tw'><table class='tbl'><thead><tr><th>Stock</th><th>Your £</th><th>≈ Shares</th><th>Rank</th></tr></thead><tbody>` +
-    D.holdings.map(h => { const v = value*h.w; return `<tr><td><b>${esc(h.t)}</b></td><td>${gbp(v)}</td><td>${h.px ? (v/h.px).toFixed(4) : '–'}</td><td>#${h.r}</td></tr>`; }).join('') +
+    D.holdings.map(h => { const v = value*h.w; return `<tr><td><b>${esc(h.t)}</b> <span class="muted small">${esc((h.n||'').slice(0,22))}</span></td><td>${gbp(v)}</td><td>${h.px ? (v/h.px).toFixed(4) : '–'}</td><td>#${h.r}</td></tr>`; }).join('') +
     `</tbody></table></div>` : `<p class="muted">No holdings yet: the first picks arrive at tonight's run.</p>`;
 
   const k = D.paper ? value / D.paper : 0;
   document.getElementById('todayTrades').innerHTML = D.trades.length
-    ? `<div class='tw'><table class='tbl'><thead><tr><th>Stock</th><th>Action</th><th>Your £</th><th>Why</th></tr></thead><tbody>` +
-      D.trades.map(t => `<tr><td><b>${esc(t.t)}</b></td><td><span class="pill ${t.a==='SELL'?'neg':'pos'}">${esc(t.a)}</span></td><td>${gbp(Math.abs(t.c)*k)}</td><td class="muted">${esc(t.why)}</td></tr>`).join('') +
-      `</tbody></table></div>`
-    : `<p class="muted">✅ No trades today: every holding is still in the model's top __BUF__. Nothing to do.</p>`;
+    ? `<div class='tw'><table class='tbl'><thead><tr><th>Stock</th><th>Do this</th><th>Your £</th><th>Why</th></tr></thead><tbody>` +
+      D.trades.map(t => `<tr><td><b>${esc(t.t)}</b><br><span class="muted small">${esc((t.n||'').slice(0,22))}</span></td><td><span class="pill ${t.a==='SELL'?'neg':'pos'}">${esc(t.a)}</span></td><td>${gbp(Math.abs(t.c)*k)}</td><td class="muted wrap">${esc(t.why)}</td></tr>`).join('') +
+      `</tbody></table></div>` : '';
 }
-
+document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => {
+  RANGE = b.dataset.r;
+  document.querySelectorAll('#range button').forEach(x => x.classList.toggle('on', x === b));
+  render(CFG);
+}));
 render(D.default);
 fetch('my_portfolio.json?ts=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.json() : null)
   .then(j => { if (j && j.amount_gbp) render(j); }).catch(() => {});
+
+// ---------------- 2 · model health charts
+const M = D.mh;
+if (window.Plotly && M && M.gap.length >= 2) {
+  const x = M.gap.map(g => g[0]), y = M.gap.map(g => g[1]*100);
+  const b1 = M.gap.map(g => M.te*Math.sqrt(Math.max(g[2],0)/252)*100), b2 = b1.map(v => 2*v);
+  const band = (hi, name, fill) => [
+    {x, y:hi, mode:'lines', line:{width:0}, hoverinfo:'skip', showlegend:false},
+    {x, y:hi.map(v => -v), mode:'lines', line:{width:0}, fill:'tonexty', fillcolor:fill, name, hoverinfo:'skip'}];
+  Plotly.newPlot('gapChart', [
+    ...band(b2, 'Luck range (19 in 20)', 'rgba(245,185,65,.10)'),
+    ...band(b1, 'Luck range (2 in 3)', 'rgba(245,185,65,.18)'),
+    {x, y, name:'Model minus FTSE 100', mode:'lines+markers', line:{color:C.acc, width:3}, marker:{size:5},
+     hovertemplate:'%{y:+.2f}%<extra></extra>'}
+  ], LAYOUT('Ahead or behind the FTSE 100? (luck or skill)', {height:320, hovermode:'x unified',
+      xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
+      yaxis:{ticksuffix:'%', gridcolor:C.line, linecolor:C.line, zeroline:true, zerolinecolor:'#3a465c'}}),
+    {displayModeBar:false, responsive:true});
+} else { const g = document.getElementById('gapChart'); if (g) g.innerHTML = '<p class="muted small pad">Appears after a few days of live trading.</p>'; }
+if (window.Plotly && M && M.years.length) {
+  const d = M.ym.map((v, i) => (v - M.yf[i])*100);
+  Plotly.newPlot('yearChart', [{x:M.years, y:d, type:'bar', marker:{color:d.map(v => v >= 0 ? C.pos : C.neg)},
+    customdata:M.ym.map((v, i) => [v*100, M.yf[i]*100]),
+    hovertemplate:'%{x}: model %{customdata[0]:+.1f}% vs FTSE 100 %{customdata[1]:+.1f}%<br>difference %{y:+.1f} points<extra></extra>'}],
+    LAYOUT('Backtest: each year, model minus FTSE 100', {height:280, hovermode:'closest', showlegend:false,
+      xaxis:{type:'category', gridcolor:C.line, linecolor:C.line}, yaxis:{ticksuffix:'%', gridcolor:C.line, zerolinecolor:'#3a465c'}}),
+    {displayModeBar:false, responsive:true});
+}
+// make sure every chart fits its card once fonts and layout have settled
+const fit = () => window.Plotly && document.querySelectorAll('.js-plotly-plot').forEach(p => p.offsetParent && Plotly.Plots.resize(p));
+window.addEventListener('load', fit); requestAnimationFrame(fit);
 })();
 """
-
 
 TOOLS_JS = r"""
 (function(){

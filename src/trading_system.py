@@ -59,6 +59,7 @@ RISK_FREE = 0.0375            # Bank of England Bank Rate (Black-Scholes default
 HURDLE = (BUY_COST_BPS + SELL_COST_BPS) / 1e4   # tax rule: a swap must be expected to earn more than its ~0.7% cost
 DROP_DAY = -0.08          # sudden-drop alert: down 8%+ in a day ...
 DROP_TOTAL = -0.15        # ... or 15%+ since bought; SELL if the raw (unsmoothed) rank is also worse than BUFFER_RANK
+ENSEMBLE_SEEDS = list(range(10))   # "LightGBM ranked" = average of 10 seeds (see SeedEnsemble)
 SIGNAL_MODEL = os.environ.get("TS_SIGNAL_MODEL", "LightGBM ranked")   # fixed in advance (no picking the best afterwards)
 
 AS_OF = os.environ.get("AS_OF")
@@ -291,10 +292,33 @@ def make_models():
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
     lr = lambda: make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=1000))
-    gbm = lambda: lgb.LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=200,
-                                     subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
-                                     random_state=42, verbose=-1)
-    return {name: (lr() if name.startswith(("Logistic", "LR")) else gbm()) for name in ML_MODELS}
+    gbm = lambda seed=42: lgb.LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=200,
+                                             subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
+                                             random_state=seed, verbose=-1)
+    pick = lambda name: (lr() if name.startswith(("Logistic", "LR"))
+                         else SeedEnsemble(gbm, ENSEMBLE_SEEDS) if name == "LightGBM ranked" else gbm())
+    return {name: pick(name) for name in ML_MODELS}
+
+
+class SeedEnsemble:
+    """Same model trained with several random seeds; each copy's scores are ranked across stocks within each day,
+    then averaged (Gu, Kelly & Xiu 2020). Chosen 19 Dec 2026: single seeds scored Sharpe 0.34-0.56 on dev
+    2012-2023, the 10-seed average 0.49 with a higher IC, so the picks no longer depend on one seed's luck."""
+
+    def __init__(self, make, seeds):
+        self.models = [make(s) for s in seeds]
+
+    def fit(self, X, y):
+        for m in self.models:
+            m.fit(X, y)
+        return self
+
+    def predict_proba(self, X):
+        by = X.index.get_level_values("date") if "date" in (X.index.names or []) else np.zeros(len(X))
+        ranks = [pd.Series(m.predict_proba(X)[:, 1], index=X.index).groupby(by).rank(pct=True).values
+                 for m in self.models]
+        p = np.mean(ranks, axis=0)
+        return np.column_stack([1 - p, p])
 
 
 def add_derived(p):

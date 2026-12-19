@@ -49,6 +49,7 @@ START_CAPITAL = 100.0     # £
 BUY_COST_BPS = 60         # 0.5% stamp duty (SDRT) + ~0.1% spread on every UK share purchase
 SELL_COST_BPS = 10        # ~0.1% spread on sales (no stamp duty)
 TOP_N = 10
+WEIGHT_TOP, WEIGHT_BOTTOM = 0.14, 0.06   # conviction sizing: best pick 14% ... 10th pick 6% (straight line by rank)
 MAX_PER_SECTOR = 2
 BUFFER_RANK = 50          # daily check: sell a holding only if its smoothed rank drops below this
 SMOOTH_DAYS = 10          # daily check uses a 10-day smoothed score (ignores one-day noise)
@@ -368,6 +369,17 @@ def pick_with_caps(ranked, n, cap, sector_of, held=()):
     return picks
 
 
+def conviction_weights(names, scores):
+    """Monthly target weights: straight line by the model's rank within the picks, WEIGHT_TOP (best) down to
+    WEIGHT_BOTTOM. Chosen 19 Dec 2026 (research_v8_weights, dev 2012-2023, 10-seed model): Sharpe 0.457 vs 0.439 for
+    equal amounts, ahead in 4 of 5 start dates; a small gain, so treat it as 'doesn't hurt' rather than proven."""
+    names = list(names)
+    sc = pd.Series(scores).reindex(names).astype(float).fillna(-np.inf)
+    order = sc.rank(ascending=False, method="first") - 1                 # 0 = best
+    w = WEIGHT_TOP - (WEIGHT_TOP - WEIGHT_BOTTOM) * order / max(len(names) - 1, 1)
+    return w / w.sum()
+
+
 def drop_sells(weights, day_ret, since_entry, raw_scores):
     """Sudden drop + model agrees: down DROP_DAY today (or DROP_TOTAL since bought) AND raw rank worse than BUFFER_RANK."""
     raw_rank = raw_scores.rank(ascending=False)
@@ -457,7 +469,7 @@ def simulate(score_w, smooth_w, ret_next, sector_of, members, daily=True, tax=Tr
                 swaps, _ = monthly_swaps(list(w.index), ranked, pct_r.loc[d], b, set(live), sector_of)
                 gone = {o for o, _, _ in swaps}
                 names = [t for t in w.index if t not in gone] + [n for _, n, _ in swaps]
-            new = pd.Series(1 / len(names), index=names)
+            new = conviction_weights(names, s)
             diff = new.sub(w, fill_value=0)
             cost = diff.clip(lower=0).sum() * BUY_COST_BPS / 1e4 + (-diff.clip(upper=0)).sum() * SELL_COST_BPS / 1e4
             w = new
@@ -710,13 +722,14 @@ def main():
                 why_of[n] = f"monthly re-pick: replaces {o.replace('.L', '')}"
         else:
             picks = pick_with_caps(scores.index, TOP_N, MAX_PER_SECTOR, sector_of)
-        target_each = value / len(picks) / (1 + BUY_COST_BPS / 1e4)
+        target_w = conviction_weights(picks, scores)
+        target_of = {t: value * target_w[t] / (1 + BUY_COST_BPS / 1e4) for t in picks}
         sells = [t for t in state["positions"] if t not in picks]
         trades += trade(state, today, sells, {}, prices_today)
         buys = {}
         for t in picks:
             have_v = state["positions"].get(t, {}).get("value_gbp", 0.0)
-            gap = target_each - have_v
+            gap = target_of[t] - have_v
             if gap > max(2.0, 0.02 * value):
                 buys[t] = gap
             elif gap < -max(2.0, 0.02 * value):                      # trim

@@ -460,7 +460,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <div id="myChart"></div><p id="myChartNote" class="muted small pad"></p></div>
   <details class="card fold"><summary><span class="card-h">💼 How much of each stock I should own</span><span class="chev">▾</span></summary>
     <div id="mySplit"></div>
-    <p class="muted small">Your current value split across the model's 10 stocks (it holds them in equal amounts). Buying from
+    <p class="muted small">Your current value split across the model's 10 stocks (more money in its higher-ranked picks: about 14% in #1 down to 6% in #10). Buying from
     scratch? Use <b>value orders</b> on Trading 212 (e.g. "buy £8.50 of ROR"); about 0.6% goes on {T('stamp', 'stamp duty')} + spread.</p></details>
   <a class="btn ghost" href="{EDIT_URL}" target="_blank" rel="noopener">✏️ Change my amount (£{my.get('amount_gbp', '–')}) or start date</a>
 </section>
@@ -483,7 +483,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <ol class="steps">
       <li><b>Score every stock.</b> Each evening the model gives all ~350 FTSE 350 stocks a {T('score', 'score')} for how likely they
       are to beat the others over the next month, then puts them in order ({T('rank', 'rank')} #1 = favourite).</li>
-      <li><b>Once a month, re-pick.</b> It aims to hold the top 10 in equal amounts, but only swaps a stock if the expected gain beats
+      <li><b>Once a month, re-pick.</b> It aims to hold the top 10, with more money in its favourites (about 14% down to 6%), but only swaps a stock if the expected gain beats
       the ~0.7% cost of swapping (the {T('taxrule', 'tax rule')}).</li>
       <li><b>Every day, check.</b> A stock is sold if its {T('smoothed', '10-day average rank')} falls below #{buffer}
       (the {T('buffer', 'sell line')}), at most {results.get('max_swaps_per_day', 2)} swaps a day.</li>
@@ -514,7 +514,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <div id="mkChart"></div>
     <div id="mkTable"></div>
     <p class="muted small">Tested 2012–2023 (Sharpe): equal 0.557 · {T('minvol', 'min-volatility')} 0.560 (smoother: worst fall −41%→−36%)
-    · max-Sharpe 0.540. None beat equal amounts by enough to switch, so the system keeps equal amounts.</p></div>
+    · max-Sharpe 0.540. None beat equal amounts by enough to switch. Since 19 Dec 2026 the system tilts towards its top-ranked picks instead (14% down to 6%).</p></div>
   <div class="card"><div class="card-h">🧮 {T('bs', 'Black-Scholes')} option pricer</div>
     <p class="muted small">What is the right price for an option (the right, not the duty, to buy or sell a share at a set price
     later)? Pick a stock and play with the numbers.</p>
@@ -687,7 +687,7 @@ const GLOSS = {
  howitworks:['How this system works', `<ol>
   <li><b>A computer model scores ~350 UK companies</b> (the FTSE 350) every weekday evening, using patterns in recent prices, like how
   fast a share has been rising and how jumpy it is. It learned those patterns from 2012–2023.</li>
-  <li><b>It holds its 10 favourites</b> in equal amounts. The "paper" portfolio does this with a pretend £100; your real money follows the same picks.</li>
+  <li><b>It holds its 10 favourites</b>, putting more money in the ones it likes most (about 14% down to 6%). The "paper" portfolio does this with a pretend £100; your real money follows the same picks.</li>
   <li><b>Once a month it re-picks</b>, and <b>every day it checks</b> that nothing has fallen out of favour. It avoids swapping just for
   tiny gains, because every UK share purchase costs 0.5% stamp duty.</li>
   <li><b>You get a phone alert</b> only when there's something to buy or sell.</li>
@@ -909,7 +909,7 @@ if (mk && window.Plotly) {
     {x:mk.stocks.map(s => s.vol*100), y:mk.stocks.map(s => s.ret*100), mode:'markers+text', name:'Single stocks',
      text:mk.stocks.map(s => s.t.replace('.L','')), textposition:'top center', textfont:{size:9, color:C.muted},
      marker:{size:7, color:C.muted}, hovertemplate:'%{text}: %{x:.1f}% vol · %{y:.1f}% return<extra></extra>'},
-    pt(mk.equal, 'Your equal weights', C.text, 'circle'),
+    pt(mk.equal, 'Equal weights', C.text, 'circle'),
     pt(mk.min_vol, 'Minimum volatility', C.pos, 'diamond'),
     pt(mk.max_sharpe, 'Max Sharpe', C.warn, 'star')],
     {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:C.text, size:11}, height:360,

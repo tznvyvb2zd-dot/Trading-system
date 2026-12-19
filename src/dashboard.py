@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+TOP_N = 15   # holdings count: keep in step with trading_system.TOP_N
+
 REPO = "https://github.com/tznvyvb2zd-dot/Trading-system"
 EDIT_URL = f"{REPO}/edit/main/docs/my_portfolio.json"
 NAMES_CSV = Path(__file__).resolve().parents[1] / "research" / "company_names.csv"
@@ -24,7 +26,7 @@ BASE = {"Logistic regression": "#3987e5", "LightGBM": "#d95926", "Ensemble": "#1
         "LR + earnings": "#9085e9", "LightGBM + earnings": "#e66767", "Ensemble + earnings": "#0ca30c",
         "Momentum rule": "#c98500", "LightGBM ranked": "#3987e5"}
 FIXED = {"Equal-weight (all)": ("#d55181", "solid"), "FTSE 100 tracker": ("#6b7280", "dash"),
-         "FTSE 250 tracker": ("#9aa3b2", "dashdot"), "Random 10 stocks (typical)": ("#a0855b", "dot")}
+         "FTSE 250 tracker": ("#9aa3b2", "dashdot"), "Random stocks (typical)": ("#a0855b", "dot")}
 BG, CARD, LINE, TEXT, MUTED = "#F4F6FA", "#FFFFFF", "#E3E7EE", "#111827", "#5B6475"
 CONFIG = {"displayModeBar": False, "responsive": True}
 SHORT = {"Logistic regression": "LR", "LightGBM": "LGBM", "Ensemble": "Ens", "LR + earnings": "LR+E",
@@ -43,7 +45,7 @@ def legend_name(s):
     if " · " in s:
         base, _, kind = s.partition(" · ")
         return f"{SHORT.get(base, base)} {'daily' if 'daily' in kind else 'monthly'}"
-    return {"Equal-weight (all)": "Equal-weight", "Random 10 stocks (typical)": "Random 10 (typical)"}.get(s, s)
+    return {"Equal-weight (all)": "Equal-weight", "Random stocks (typical)": "Random (typical)"}.get(s, s)
 
 
 def _style(fig, title, h=320, legend_cols=False, top=44):
@@ -76,7 +78,7 @@ def _table(rows, cols):
 
 
 def _badge(r, buffer):
-    cls = "b-top" if r <= 10 else ("b-mid" if r <= buffer else "b-out")
+    cls = "b-top" if r <= TOP_N else ("b-mid" if r <= buffer else "b-out")
     return f"<span class='badge {cls}'>#{r}</span>"
 
 
@@ -103,7 +105,7 @@ def _model_health(results, bt, nav):
     v, paper = results["verdict"], results["paper"]
     model = results["model"]
     out = {}
-    # how much a 10-stock portfolio normally wanders away from the FTSE 100 by luck alone (yearly tracking error),
+    # how much a 15-stock portfolio normally wanders away from the FTSE 100 by luck alone (yearly tracking error),
     # measured on the backtest; fall back to a typical 12%
     te = 0.12
     try:
@@ -194,7 +196,7 @@ def _health_html(mh, buffer):
         lead = "ahead of" if gap >= 0 else "behind"
         head, lvl = "Too early to tell: it's within normal luck", "ok"
         sub = (f"After {days} trading days the model is <b class='{_cls(gap)}'>{abs(gap):.1%} {lead}</b> the FTSE 100. "
-               f"Any 10-stock portfolio usually wanders up to ±{b2:.1%} away from the market over this time by luck alone, "
+               f"Any 15-stock portfolio usually wanders up to ±{b2:.1%} away from the market over this time by luck alone, "
                "so this says nothing yet about whether the model is any good.")
     em, _ = _light(lvl)
     done = mh["cp_total"] - mh["cp_left"]
@@ -239,7 +241,7 @@ def _health_html(mh, buffer):
     if br is not None:
         lv = "good" if br >= 0.9 else ("ok" if br >= 0.7 else "bad")
         tiles.append(tile(lv, "Honesty check", f"beats {br:.0%}",
-                          f"of random 10-stock portfolios ({T('honesty', 'why?')})",
+                          f"of random 15-stock portfolios ({T('honesty', 'why?')})",
                           f"The same rules were run with randomly chosen stocks. The model beat {br:.0%} of them "
                           f"(a typical random one scored Sharpe {mh['random_median']:.2f}). If the model were no better than "
                           "luck, it would beat only about half."))
@@ -278,14 +280,14 @@ def _holdings_html(results, mh, names, buffer):
         nm, f = escape(names.get(t, t.replace(".L", ""))), mh["per_f100"].get(t)
         ret = h["return_since_entry"]
         safe = "safe" if r <= buffer else "in the sell zone"
-        zone = ("in the model's top 10: a favourite" if r <= 10 else
+        zone = (f"in the model's top {TOP_N}: a favourite" if r <= TOP_N else
                 f"inside the top {buffer}, so it's kept" if r <= buffer else
                 f"below the #{buffer} sell line today. It's sold only if its 10-day average rank stays below the line "
                 "and the swap is worth the tax")
         vs = "" if f is None else (f" The FTSE 100 did {_pct(f, dp=1)} over the same time, so this pick is "
                                    f"<b class='{_cls(ret - f)}'>{'ahead' if ret >= f else 'behind'}</b> by {abs(ret - f):.1%}.")
         meter = max(0.0, min(1.0, 1 - (r - 1) / 350))
-        mcls = "b-top" if r <= 10 else ("b-mid" if r <= buffer else "b-out")
+        mcls = "b-top" if r <= TOP_N else ("b-mid" if r <= buffer else "b-out")
         rows.append(f"""<details class="hold"><summary>
       <div class="h-l"><b>{escape(t.replace('.L', ''))}</b><span class="muted">{nm}</span></div>
       <div class="h-r">{_badge(r, buffer)}<span class="{_cls(ret)}">{_pct(ret, dp=1)}</span></div></summary>
@@ -378,7 +380,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     # ---------------- 5 · track record (backtest)
     bt_html = ""
     if bt.get("growth"):
-        key = [f"{model} · daily check", f"{model} · monthly", "Random 10 stocks (typical)", "Equal-weight (all)",
+        key = [f"{model} · daily check", f"{model} · monthly", "Random stocks (typical)", "Equal-weight (all)",
                "FTSE 100 tracker", "FTSE 250 tracker"]
         key = [k for k in key if k in bt["growth"]]
         g = go.Figure()
@@ -392,7 +394,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
                     "<p class='muted small pad'>Each gridline is a doubling. The thick blue line is today's model with the daily "
                     "check. Tap names in the key to show or hide other strategies.</p></div>")
         lab = lambda s: ("Model " + ("d" if "daily" in s else "m")) if " · " in s else \
-            {"Equal-weight (all)": "EqW", "FTSE 100 tracker": "F100", "FTSE 250 tracker": "F250", "Random 10 stocks (typical)": "Rand"}.get(s, s)
+            {"Equal-weight (all)": "EqW", "FTSE 100 tracker": "F100", "FTSE 250 tracker": "F250", "Random stocks (typical)": "Rand"}.get(s, s)
         years = sorted({y for s in key for y in bt["yearly"].get(s, {})})
         z = [[bt["yearly"][s].get(y) for s in key] for y in years]
         hm = go.Figure(go.Heatmap(z=z, y=years, x=[lab(s) for s in key], zmid=0, zmin=-0.4, zmax=0.4,
@@ -402,7 +404,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
         hm.update_layout(hovermode="closest"); hm.update_yaxes(autorange="reversed", type="category"); hm.update_xaxes(side="top", tickangle=0, tickfont=dict(size=10))
         bt_html += (f"<div class='card plot'>{_style(hm, 'Return each year (blue = gain · red = loss)', 130 + 26 * len(years), top=64)}"
                     "<p class='muted small pad'>Columns: Model d = the model with daily check (what you follow), Model m = monthly only, "
-                    "Rand = a typical random 10 stocks, EqW = every FTSE 350 stock equally, F100/F250 = FTSE trackers.</p></div>")
+                    "Rand = a typical random portfolio, EqW = every FTSE 350 stock equally, F100/F250 = FTSE trackers.</p></div>")
         rows = sorted(bt["table"].items(), key=lambda kv: -kv[1]["Sharpe"])[:12]
         bt_html += (f"<div class='card'><div class='card-h'>🏁 All strategies tested, best first</div>" + _table(rows, [
             ("Strategy", lambda r: f"<b>{e(legend_name(r[0]))}</b>"), (T("sharpe", "Sharpe"), lambda r: f"{r[1]['Sharpe']:.2f}"),
@@ -483,7 +485,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <ol class="steps">
       <li><b>Score every stock.</b> Each evening the model gives all ~350 FTSE 350 stocks a {T('score', 'score')} for how likely they
       are to beat the others over the next month, then puts them in order ({T('rank', 'rank')} #1 = favourite).</li>
-      <li><b>Once a month, re-pick.</b> It aims to hold the top 10, with more money in its favourites (about 14% down to 6%), but only swaps a stock if the expected gain beats
+      <li><b>Once a month, re-pick.</b> It aims to hold the top 15, with more money in its favourites (about 14% down to 6%), but only swaps a stock if the expected gain beats
       the ~0.7% cost of swapping (the {T('taxrule', 'tax rule')}).</li>
       <li><b>Every day, check.</b> A stock is sold if its {T('smoothed', '10-day average rank')} falls below #{buffer}
       (the {T('buffer', 'sell line')}), at most {results.get('max_swaps_per_day', 2)} swaps a day.</li>
@@ -493,7 +495,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
 
 <section id="own" class="sec">
   <div class="sec-h"><span class="num">4</span><div><h2>What do I own, and why?</h2>
-    <p>The 10 stocks the model holds. The badge is today's {T('rank', 'rank')}: <span class="badge b-top">green</span> top 10,
+    <p>The 15 stocks the model holds. The badge is today's {T('rank', 'rank')}: <span class="badge b-top">green</span> top 15,
     <span class="badge b-mid">amber</span> top {buffer} (kept), <span class="badge b-out">red</span> could be sold. Tap a stock for the story.</p></div></div>
   <div class="card list">{holdings}</div>
   <details class="card fold"><summary><span class="card-h">👀 Next in line: the model's current top 15</span><span class="chev">▾</span></summary>
@@ -508,8 +510,8 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
 
 <details id="tools" class="sec fold-sec"><summary class="sec-h"><span class="num">6</span><div><h2>Learning tools <span class="chev">▾</span></h2>
     <p>Two calculators for learning finance ideas. They don't change the model's picks. Tap to open.</p></div></summary>
-  <div class="card"><div class="card-h">📐 {T('frontier', 'Efficient frontier')} · your 10 holdings</div>
-    <p class="muted small">Could mixing your 10 stocks in different amounts give the same return with less risk? Each dot is one stock;
+  <div class="card"><div class="card-h">📐 {T('frontier', 'Efficient frontier')} · your 15 holdings</div>
+    <p class="muted small">Could mixing your 15 stocks in different amounts give the same return with less risk? Each dot is one stock;
     the line is the best possible mixes based on the last year.</p>
     <div id="mkChart"></div>
     <div id="mkTable"></div>
@@ -687,7 +689,7 @@ const GLOSS = {
  howitworks:['How this system works', `<ol>
   <li><b>A computer model scores ~350 UK companies</b> (the FTSE 350) every weekday evening, using patterns in recent prices, like how
   fast a share has been rising and how jumpy it is. It learned those patterns from 2012–2023.</li>
-  <li><b>It holds its 10 favourites</b>, putting more money in the ones it likes most (about 14% down to 6%). The "paper" portfolio does this with a pretend £100; your real money follows the same picks.</li>
+  <li><b>It holds its 15 favourites</b>, putting more money in the ones it likes most (about 14% down to 6%). The "paper" portfolio does this with a pretend £100; your real money follows the same picks.</li>
   <li><b>Once a month it re-picks</b>, and <b>every day it checks</b> that nothing has fallen out of favour. It avoids swapping just for
   tiny gains, because every UK share purchase costs 0.5% stamp duty.</li>
   <li><b>You get a phone alert</b> only when there's something to buy or sell.</li>
@@ -704,15 +706,15 @@ const GLOSS = {
   model rank the winner higher?</p><p class="eg">0.50 = a coin flip. 0.52 means right 52 times in 100.</p><p>That sounds small, but share prices are mostly
   random. A small, reliable edge, applied over hundreds of decisions, is what professional quant funds live on.</p>`],
  rank:['Rank', `<p>Every evening the model puts all ~350 stocks in order of how likely it thinks they are to beat the others over the next month.
-  <b>#1</b> is its favourite, <b>#350</b> its least favourite.</p><p>It owns roughly the top 10, keeps any holding that stays in the top ${BUF}, and sells ones that slip below.</p>`],
- buffer:['The sell line', `<p>A holding is only sold once its average rank drops below <b>#${BUF}</b>, not as soon as it leaves the top 10.</p>
+  <b>#1</b> is its favourite, <b>#350</b> its least favourite.</p><p>It owns roughly the top 15, keeps any holding that stays in the top ${BUF}, and sells ones that slip below.</p>`],
+ buffer:['The sell line', `<p>A holding is only sold once its average rank drops below <b>#${BUF}</b>, not as soon as it leaves the top 15.</p>
   <p>Why? Every swap costs about 0.7%. Rankings wobble day to day, so selling at #11 would mean constant, expensive trading for no real reason.</p>`],
  stamp:['Stamp duty', `<p>A UK tax of <b>0.5%</b> on every UK share you buy (£5 on £1,000). Selling is tax-free. Add the "spread" (the small gap
   between the buy and sell price) and each swap costs around 0.6–0.7%.</p><p>That's why the model avoids swapping for small gains.</p>`],
  taxrule:['The tax rule', `<p>The model only swaps a stock if it expects the new one to gain <b>more than the ~0.7% cost</b> of swapping.</p>
   <p class="eg">Example: the model prefers stock B over A, but only by an expected 0.3%. Swapping would cost 0.7%, so you'd be 0.4% worse off. It keeps A.</p>
   <p>This cut trading from about 330 to 27 trades a year in testing.</p>`],
- rebalance:['Re-pick (rebalance)', `<p>Once a month the model looks afresh at its top 10 and swaps out anything it no longer rates, as long as the swap is worth the tax.
+ rebalance:['Re-pick (rebalance)', `<p>Once a month the model looks afresh at its top 15 and swaps out anything it no longer rates, as long as the swap is worth the tax.
   Between re-picks, the daily check only sells stocks that have clearly fallen out of favour.</p>`],
  drawdown:['Worst fall (drawdown)', `<p>The biggest drop from a high point to the low point that followed, before it recovered.</p>
   <p class="eg">−45% means £100 that had grown to £200 fell to £110 at the worst moment.</p><p>Every stock strategy has these. The question is whether you could sit through it without selling.</p>`],
@@ -722,9 +724,9 @@ const GLOSS = {
  backtest:['Backtest', `<p>Replaying the exact rules on <b>past</b> prices to see what would have happened, including stamp duty and costs.</p>
   <p>It's the best evidence available, but it flatters: real life has surprises the past didn't. This model was designed using 2012–2023 only, then
   tested once on 2024–26 data it had never seen, which makes the result more trustworthy.</p>`],
- honesty:['The honesty check', `<p>Could a monkey with a dartboard have done as well? The same rules (10 stocks, same costs, same trading) were run
+ honesty:['The honesty check', `<p>Could a monkey with a dartboard have done as well? The same rules (15 stocks, same costs, same trading) were run
   on 20 portfolios of <b>random</b> stocks.</p><p>If the model is skilful it should beat almost all of them. If it beats about half, its results are just luck.</p>`],
- luck:['The luck range', `<p>Even with zero skill, a 10-stock portfolio drifts away from the FTSE 100 purely by chance. The funnel shows how far that drift
+ luck:['The luck range', `<p>Even with zero skill, a 15-stock portfolio drifts away from the FTSE 100 purely by chance. The funnel shows how far that drift
   usually goes after a given number of days, measured on 15 years of data.</p>
   <p class="eg">Darker band: where a no-skill portfolio lands about 2 times in 3. Lighter band: about 19 times in 20.</p>
   <p>So a model 3% behind after a month is completely normal. Only being outside the light band for a while really tells you something.</p>`],

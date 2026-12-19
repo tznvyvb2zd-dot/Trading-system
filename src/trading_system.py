@@ -48,13 +48,13 @@ MIN_TRAIN = 504           # ~2 years before the first prediction
 START_CAPITAL = 100.0     # £
 BUY_COST_BPS = 60         # 0.5% stamp duty (SDRT) + ~0.1% spread on every UK share purchase
 SELL_COST_BPS = 10        # ~0.1% spread on sales (no stamp duty)
-TOP_N = 10
+TOP_N = 15                # 19 Dec 2026: 15 beat 10 by ~+0.10 Sharpe in 9 of 10 start dates (research_v9/v9b)
 WEIGHT_TOP, WEIGHT_BOTTOM = 0.14, 0.06   # conviction sizing: best pick 14% ... 10th pick 6% (straight line by rank)
 MAX_PER_SECTOR = 2
-BUFFER_RANK = 50          # daily check: sell a holding only if its smoothed rank drops below this
+BUFFER_RANK = 75          # daily check: sell a holding only if its smoothed rank drops below this (5 x TOP_N)
 SMOOTH_DAYS = 10          # daily check uses a 10-day smoothed score (ignores one-day noise)
 MAX_SWAPS_PER_DAY = 2     # limits trading (each swap costs ~0.7% incl. stamp duty)
-RANDOM_CURVE = "Random 10 stocks (typical)"
+RANDOM_CURVE = "Random stocks (typical)"
 N_RANDOM = 20             # honesty check: random portfolios run under exactly the same rules
 RISK_FREE = 0.0375            # Bank of England Bank Rate (Black-Scholes default and Sharpe for Markowitz)
 HURDLE = (BUY_COST_BPS + SELL_COST_BPS) / 1e4   # tax rule: a swap must be expected to earn more than its ~0.7% cost
@@ -369,6 +369,14 @@ def pick_with_caps(ranked, n, cap, sector_of, held=()):
     return picks
 
 
+def fill_up(names, ranked, sector_of):
+    """If fewer than TOP_N are held (e.g. after TOP_N went up), add the best-ranked stocks not yet held."""
+    names = list(names)
+    if len(names) >= TOP_N:
+        return names
+    return names + pick_with_caps(ranked, TOP_N - len(names), MAX_PER_SECTOR, sector_of, held=names)
+
+
 def conviction_weights(names, scores):
     """Monthly target weights: straight line by the model's rank within the picks, WEIGHT_TOP (best) down to
     WEIGHT_BOTTOM. Chosen 19 Dec 2026 (research_v8_weights, dev 2012-2023, 10-seed model): Sharpe 0.457 vs 0.439 for
@@ -469,6 +477,7 @@ def simulate(score_w, smooth_w, ret_next, sector_of, members, daily=True, tax=Tr
                 swaps, _ = monthly_swaps(list(w.index), ranked, pct_r.loc[d], b, set(live), sector_of)
                 gone = {o for o, _, _ in swaps}
                 names = [t for t in w.index if t not in gone] + [n for _, n, _ in swaps]
+                names = fill_up(names, ranked, sector_of)
             new = conviction_weights(names, s)
             diff = new.sub(w, fill_value=0)
             cost = diff.clip(lower=0).sum() * BUY_COST_BPS / 1e4 + (-diff.clip(upper=0)).sum() * SELL_COST_BPS / 1e4
@@ -716,6 +725,9 @@ def main():
                                                slope_raw, set(live_now), sector_of)
             gone = {o for o, _, _ in m_swaps}
             picks = [t for t in state["positions"] if t not in gone] + [n for _, n, _ in m_swaps]
+            for n in fill_up(picks, scores.index, sector_of)[len(picks):]:
+                why_of[n] = f"monthly re-pick: new slot (now holding {TOP_N})"
+            picks = fill_up(picks, scores.index, sector_of)
             for o, n, g in m_swaps:
                 why_of[o] = f"monthly re-pick: {n.replace('.L', '')} expected {g:+.1%} better, beats the {HURDLE:.1%} tax" \
                     if g is not None else "left the index"

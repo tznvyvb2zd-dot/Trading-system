@@ -15,6 +15,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 TOP_N = 15   # holdings count: keep in step with trading_system.TOP_N
+BENCH, BENCH_NAME = "FTSE 250 tracker", "FTSE 250"   # main yardstick (James, 20 Dec 2026: the model mostly picks mid-caps)
 
 REPO = "https://github.com/tznvyvb2zd-dot/Trading-system"
 EDIT_URL = f"{REPO}/edit/main/docs/my_portfolio.json"
@@ -105,11 +106,11 @@ def _model_health(results, bt, nav):
     v, paper = results["verdict"], results["paper"]
     model = results["model"]
     out = {}
-    # how much a 15-stock portfolio normally wanders away from the FTSE 100 by luck alone (yearly tracking error),
+    # how much a 15-stock portfolio normally wanders away from the main benchmark by luck alone (yearly tracking error),
     # measured on the backtest; fall back to a typical 12%
     te = 0.12
     try:
-        m = pd.Series(bt["growth"][f"{model} · daily check"]); f = pd.Series(bt["growth"]["FTSE 100 tracker"])
+        m = pd.Series(bt["growth"][f"{model} · daily check"]); f = pd.Series(bt["growth"][BENCH])
         idx = pd.to_datetime(m.index)
         per_year = len(idx) / max((idx[-1] - idx[0]).days / 365.25, 1e-9)
         act = (m.pct_change() - f.pct_change()).dropna()
@@ -119,13 +120,13 @@ def _model_health(results, bt, nav):
         pass
     out["te"] = te
 
-    # live record: gap vs the FTSE 100 since the paper portfolio began
+    # live record: gap vs the main benchmark since the paper portfolio began
     gap_series, days = [], 0
     if len(nav):
         b = nav.iloc[0]
         rows = nav.to_dict("records")
         for i, r in enumerate(rows):
-            g = r["portfolio_gbp"] / b["portfolio_gbp"] - r["FTSE 100 tracker"] / b["FTSE 100 tracker"]
+            g = r["portfolio_gbp"] / b["portfolio_gbp"] - r[BENCH] / b[BENCH]
             gap_series.append([r["date"], round(g, 5), i])
         days = len(rows) - 1
     gap = gap_series[-1][1] if gap_series else 0.0
@@ -140,11 +141,11 @@ def _model_health(results, bt, nav):
     out.update(checkpoint=cp.strftime("%-d %b %Y"), cp_total=max(total, 1), cp_left=left,
                cp_band2=2 * te * np.sqrt(max(total, 1) / 252))
 
-    # picks: how many current holdings have beaten the FTSE 100 since they were bought
+    # picks: how many current holdings have beaten the main benchmark since they were bought
     beat, n = 0, 0
     per = {}
     if len(nav):
-        f100 = nav.set_index("date")["FTSE 100 tracker"]
+        f100 = nav.set_index("date")[BENCH]          # (main benchmark)
         for h in results["holdings"]:
             since = f100[f100.index >= h["entry_date"]]
             fr = float(since.iloc[-1] / since.iloc[0] - 1) if len(since) else 0.0
@@ -153,10 +154,10 @@ def _model_health(results, bt, nav):
             beat += h["return_since_entry"] > fr
     out.update(pick_beat=beat, pick_n=n, per_f100=per)
 
-    # backtest year-by-year vs FTSE 100
+    # backtest year-by-year vs the main benchmark
     yrs, mine, f100y = [], [], []
     try:
-        ym, yf_ = bt["yearly"][f"{model} · daily check"], bt["yearly"]["FTSE 100 tracker"]
+        ym, yf_ = bt["yearly"][f"{model} · daily check"], bt["yearly"][BENCH]
         first = str((bt.get("period") or ["0000"])[0])[:4]
         cur = str(results["market_date"])[:4]
         for y in sorted(ym):
@@ -170,7 +171,7 @@ def _model_health(results, bt, nav):
     out["auc"] = auc
     try:
         out["maxdd"] = bt["table"][f"{model} · daily check"]["Max drawdown"]
-        out["maxdd_f100"] = bt["table"]["FTSE 100 tracker"]["Max drawdown"]
+        out["maxdd_f100"] = bt["table"][BENCH]["Max drawdown"]
     except Exception:  # noqa: BLE001
         out["maxdd"], out["maxdd_f100"] = None, None
     out["sharpe"], out["sharpe_f100"], out["sharpe_f250"] = v["model_sharpe"], v["ftse100_sharpe"], v["ftse250_sharpe"]
@@ -186,16 +187,16 @@ def _health_html(mh, buffer):
         head, sub, lvl = "Just started", "The model has only been live for a few days. Check back in a couple of weeks.", "ok"
     elif gap > b2:
         head, lvl = "Ahead of the market, more than luck would usually explain", "good"
-        sub = (f"After {days} trading days the model is <b class='pos'>{gap:+.1%}</b> ahead of the FTSE 100. That's outside the "
+        sub = (f"After {days} trading days the model is <b class='pos'>{gap:+.1%}</b> ahead of the {BENCH_NAME}. That's outside the "
                f"normal luck range (±{b2:.1%}), which is an encouraging sign, though one good run isn't proof.")
     elif gap < -b2:
         head, lvl = "Behind the market, by more than bad luck usually explains", "bad"
-        sub = (f"After {days} trading days the model is <b class='neg'>{gap:+.1%}</b> behind the FTSE 100. That's outside the "
+        sub = (f"After {days} trading days the model is <b class='neg'>{gap:+.1%}</b> behind the {BENCH_NAME}. That's outside the "
                f"normal luck range (±{b2:.1%}). Worth watching closely, and a reason to question the model at the checkpoint.")
     else:
         lead = "ahead of" if gap >= 0 else "behind"
         head, lvl = "Too early to tell: it's within normal luck", "ok"
-        sub = (f"After {days} trading days the model is <b class='{_cls(gap)}'>{abs(gap):.1%} {lead}</b> the FTSE 100. "
+        sub = (f"After {days} trading days the model is <b class='{_cls(gap)}'>{abs(gap):.1%} {lead}</b> the {BENCH_NAME}. "
                f"Any 15-stock portfolio usually wanders up to ±{b2:.1%} away from the market over this time by luck alone, "
                "so this says nothing yet about whether the model is any good.")
     em, _ = _light(lvl)
@@ -211,15 +212,15 @@ def _health_html(mh, buffer):
     tiles = []
     lv = "good" if gap > b2 else ("bad" if gap < -b2 else "ok")
     tiles.append(tile(lv, "Live vs the market", f"<span class='{_cls(gap)}'>{gap:+.1%}</span>",
-                      f"vs the {T('ftse100', 'FTSE 100')} over {days} trading days",
-                      f"The paper portfolio's return minus what the same money in a FTSE 100 tracker would have made. "
+                      f"vs the {T('ftse250', BENCH_NAME)} over {days} trading days",
+                      f"The paper portfolio's return minus what the same money in a {BENCH_NAME} tracker would have made. "
                       f"Luck alone usually moves this by up to ±{b2:.1%} over {days} trading days (see the {T('luck', 'luck range')} chart below), "
                       "so only a gap bigger than that hints at real skill."))
     pb, pn = mh["pick_beat"], mh["pick_n"]
     lv = "good" if pn and pb / pn >= 0.6 else ("ok" if pn and pb / pn >= 0.4 else "bad")
     tiles.append(tile(lv, "Picks beating the market", f"{pb} of {pn}",
-                      "current holdings ahead of the FTSE 100 since bought",
-                      "For each stock it holds, did it rise more (or fall less) than the FTSE 100 since the day it was bought? "
+                      f"current holdings ahead of the {BENCH_NAME} since bought",
+                      f"For each stock it holds, did it rise more (or fall less) than the {BENCH_NAME} since the day it was bought? "
                       "A coin-flipping model would score about half. Over a few weeks this jumps around a lot."))
     auc = mh["auc"]
     if auc is not None:
@@ -232,10 +233,10 @@ def _health_html(mh, buffer):
     s, s1, s2 = mh["sharpe"], mh["sharpe_f100"], mh["sharpe_f250"]
     lv = "good" if s > max(s1, s2) else ("ok" if s > min(s1, s2) else "bad")
     won, ny = mh["yr_won"], len(mh["years"])
-    tiles.append(tile(lv, "Track record (backtest)", f"{s:.2f} vs {s1:.2f}",
-                      f"{T('sharpe', 'Sharpe')} vs FTSE 100 · won {won} of {ny} years",
+    tiles.append(tile(lv, "Track record (backtest)", f"{s:.2f} vs {s2:.2f}",
+                      f"{T('sharpe', 'Sharpe')} vs {BENCH_NAME} · won {won} of {ny} years",
                       f"Replaying the rules over {ny}+ years of real FTSE 350 prices, after stamp duty and costs, the model earned "
-                      f"more return per unit of risk than the FTSE 100 ({s1:.2f}) and FTSE 250 ({s2:.2f}). It beat the FTSE 100 in "
+                      f"more return per unit of risk than the FTSE 100 ({s1:.2f}) and FTSE 250 ({s2:.2f}). It beat the {BENCH_NAME} in "
                       f"{won} of {ny} full years. {T('backtest', 'Backtests')} usually look better than real life."))
     br = mh["beats_random"]
     if br is not None:
@@ -248,7 +249,7 @@ def _health_html(mh, buffer):
     dd, dd1 = mh["maxdd"], mh["maxdd_f100"]
     if dd is not None:
         tiles.append(tile("ok", "Worst fall to expect", f"<span class='neg'>{dd:.0%}</span>",
-                          f"biggest {T('drawdown', 'drop')} in the backtest (FTSE 100: {dd1:.0%})",
+                          f"biggest {T('drawdown', 'drop')} in the backtest ({BENCH_NAME}: {dd1:.0%})",
                           "The deepest peak-to-bottom fall in the backtest. A strategy can be good and still lose this much at some "
                           "point, so only invest money you could leave alone through a fall like that."))
 
@@ -260,17 +261,17 @@ def _health_html(mh, buffer):
     <div class="cp"><div class="cp-l"><span>First proper checkpoint: <b>{mh['checkpoint']}</b></span>
       <span class="muted">{mh['cp_left']} trading days to go</span></div>
       <div class="bar"><div style="width:{pct * 100:.0f}%"></div></div>
-      <p class="muted small">By then, a gap of more than about ±{mh['cp_band2']:.0%} from the FTSE 100 would start to mean something.
+      <p class="muted small">By then, a gap of more than about ±{mh['cp_band2']:.0%} from the {BENCH_NAME} would start to mean something.
       Even then, judging a stock-picker properly takes years, which is why the {T('backtest', 'backtest')} matters too.</p></div>
   </div>
   <div class="tiles">{''.join(tiles)}</div>
   <div class="card plot"><div id="gapChart"></div>
-    <p class="muted small pad">The blue line is how far the model is ahead (above 0) or behind (below 0) the FTSE 100. The shaded
+    <p class="muted small pad">The blue line is how far the model is ahead (above 0) or behind (below 0) the {BENCH_NAME}. The shaded
     funnel is the {T('luck', 'luck range')}: where a portfolio with no skill at all would usually land. It widens over time because luck adds
     up. Only a line that escapes the funnel tells you something.</p></div>
   <div class="card plot"><div id="yearChart"></div>
     <p class="muted small pad">Each bar is one full year of the {T('backtest', 'backtest')}: how much more (green) or less (red) the model made
-    than the FTSE 100. Even a good model has plenty of red years.</p></div>"""
+    than the {BENCH_NAME}. Even a good model has plenty of red years.</p></div>"""
 
 
 def _holdings_html(results, mh, names, buffer):
@@ -284,7 +285,7 @@ def _holdings_html(results, mh, names, buffer):
                 f"inside the top {buffer}, so it's kept" if r <= buffer else
                 f"below the #{buffer} sell line today. It's sold only if its 10-day average rank stays below the line "
                 "and the swap is worth the tax")
-        vs = "" if f is None else (f" The FTSE 100 did {_pct(f, dp=1)} over the same time, so this pick is "
+        vs = "" if f is None else (f" The {BENCH_NAME} did {_pct(f, dp=1)} over the same time, so this pick is "
                                    f"<b class='{_cls(ret - f)}'>{'ahead' if ret >= f else 'behind'}</b> by {abs(ret - f):.1%}.")
         meter = max(0.0, min(1.0, 1 - (r - 1) / 350))
         mcls = "b-top" if r <= TOP_N else ("b-mid" if r <= buffer else "b-out")
@@ -456,7 +457,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <div id="mySentence" class="sentence"></div>
     <div class="chips"><div class="chip"><span>Same £ in a {T('ftse100', 'FTSE 100')} fund</span><b id="vs100">–</b></div>
       <div class="chip"><span>Same £ in a {T('ftse250', 'FTSE 250')} fund</span><b id="vs250">–</b></div>
-      <div class="chip"><span>Me vs FTSE 100</span><b id="ahead">–</b></div></div>
+      <div class="chip"><span>Me vs FTSE 250</span><b id="ahead">–</b></div></div>
   </div>
   <div class="card plot"><div class="seg" id="range"><button data-r="all" class="on">All</button><button data-r="20">Last month</button><button data-r="5">Last week</button></div>
     <div id="myChart"></div><p id="myChartNote" class="muted small pad"></p></div>
@@ -693,12 +694,12 @@ const GLOSS = {
   <li><b>Once a month it re-picks</b>, and <b>every day it checks</b> that nothing has fallen out of favour. It avoids swapping just for
   tiny gains, because every UK share purchase costs 0.5% stamp duty.</li>
   <li><b>You get a phone alert</b> only when there's something to buy or sell.</li>
-  <li><b>The big question</b> is whether it actually beats just buying a FTSE 100 index fund. Section 2 answers that as honestly as the data allows.</li></ol>
+  <li><b>The big question</b> is whether it actually beats just buying an index fund. Its main yardstick is the FTSE 250, because most of the stocks it picks from are mid-sized companies like those. Section 2 answers that as honestly as the data allows.</li></ol>
   <p class="eg">This is a learning experiment, not financial advice. Real results are usually worse than backtests.</p>`],
  ftse100:['FTSE 100', `<p>The 100 biggest companies on the London Stock Exchange (Shell, HSBC, AstraZeneca…). A <b>FTSE 100 tracker</b> is a cheap fund
-  that simply owns all of them, so it moves with the market.</p><p>It's the yardstick here: if the model can't beat a no-effort tracker, it isn't worth the bother.</p>`],
+  that simply owns all of them, so it moves with the market.</p><p>It's shown for comparison. The main yardstick is the FTSE 250, because the model mostly picks mid-sized companies.</p>`],
  ftse250:['FTSE 250', `<p>The next 250 biggest UK companies after the FTSE 100: medium-sized, more UK-focused businesses. Together, the two make the
-  <b>FTSE 350</b>, which is the pool the model picks from.</p>`],
+  <b>FTSE 350</b>, which is the pool the model picks from.</p><p>It's the main yardstick here: about 250 of the 350 stocks the model can pick are FTSE 250 companies, so a FTSE 250 tracker is the fair no-effort alternative. If the model can't beat it, it isn't worth the bother.</p>`],
  sharpe:['Sharpe ratio', `<p>Return <b>per unit of risk</b>. It asks: how much did you earn above a savings account, compared with how much your
   money bounced around along the way?</p><p class="eg">Higher is better. Around 0.3–0.4 is typical for the UK stock market. 0.5+ over many years is good. Above 1 for long is rare.</p>
   <p>It's the main score for this model because a strategy that makes the same money with smaller swings is better: you're less likely to panic and sell at the bottom.</p>`],
@@ -726,7 +727,7 @@ const GLOSS = {
   tested once on 2024–26 data it had never seen, which makes the result more trustworthy.</p>`],
  honesty:['The honesty check', `<p>Could a monkey with a dartboard have done as well? The same rules (15 stocks, same costs, same trading) were run
   on 20 portfolios of <b>random</b> stocks.</p><p>If the model is skilful it should beat almost all of them. If it beats about half, its results are just luck.</p>`],
- luck:['The luck range', `<p>Even with zero skill, a 15-stock portfolio drifts away from the FTSE 100 purely by chance. The funnel shows how far that drift
+ luck:['The luck range', `<p>Even with zero skill, a 15-stock portfolio drifts away from the FTSE 250 purely by chance. The funnel shows how far that drift
   usually goes after a given number of days, measured on 15 years of data.</p>
   <p class="eg">Darker band: where a no-skill portfolio lands about 2 times in 3. Lighter band: about 19 times in 20.</p>
   <p>So a model 3% behind after a month is completely normal. Only being outside the light band for a while really tells you something.</p>`],
@@ -813,11 +814,11 @@ function render(cfg){
     (series.length ? '' : ' · tracking begins at the first market close on/after this date');
   document.getElementById('vs100').textContent = gbp(last.f100);
   document.getElementById('vs250').textContent = gbp(last.f250);
-  const ah = last.me - last.f100, a = document.getElementById('ahead');
+  const ah = last.me - last.f250, a = document.getElementById('ahead');
   a.textContent = (ah>=0?'+':'-') + gbp(Math.abs(ah)); a.className = cls(ah);
   document.getElementById('mySentence').innerHTML = !series.length ? '' :
-    `In plain English: you have <b class="${cls(ch)}">${ch>=0?'made':'lost'} ${gbp(Math.abs(ch))}</b>. A FTSE 100 fund would have ` +
-    `${last.f100>=amt?'made':'lost'} ${gbp(Math.abs(last.f100-amt))}, so following the model has left you ` +
+    `In plain English: you have <b class="${cls(ch)}">${ch>=0?'made':'lost'} ${gbp(Math.abs(ch))}</b>. A FTSE 250 fund would have ` +
+    `${last.f250>=amt?'made':'lost'} ${gbp(Math.abs(last.f250-amt))}, so following the model has left you ` +
     `<b class="${cls(ah)}">${gbp(Math.abs(ah))} ${ah>=0?'better':'worse'} off</b>. Over a few weeks that's mostly luck; see section 2.`;
 
   const el = document.getElementById('myChart'), note = document.getElementById('myChartNote');
@@ -872,9 +873,9 @@ if (window.Plotly && M && M.gap.length >= 2) {
   Plotly.newPlot('gapChart', [
     ...band(b2, 'Luck range (19 in 20)', 'rgba(245,185,65,.10)'),
     ...band(b1, 'Luck range (2 in 3)', 'rgba(245,185,65,.18)'),
-    {x, y, name:'Model minus FTSE 100', mode:'lines+markers', line:{color:C.acc, width:3}, marker:{size:5},
+    {x, y, name:'Model minus FTSE 250', mode:'lines+markers', line:{color:C.acc, width:3}, marker:{size:5},
      hovertemplate:'%{y:+.2f}%<extra></extra>'}
-  ], LAYOUT('Ahead or behind the FTSE 100? (luck or skill)', {height:320, hovermode:'x unified',
+  ], LAYOUT('Ahead or behind the FTSE 250? (luck or skill)', {height:320, hovermode:'x unified',
       xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
       yaxis:{ticksuffix:'%', gridcolor:C.line, linecolor:C.line, zeroline:true, zerolinecolor:'#9aa3b2'}}),
     {displayModeBar:false, responsive:true});
@@ -883,8 +884,8 @@ if (window.Plotly && M && M.years.length) {
   const d = M.ym.map((v, i) => (v - M.yf[i])*100);
   Plotly.newPlot('yearChart', [{x:M.years, y:d, type:'bar', marker:{color:d.map(v => v >= 0 ? C.pos : C.neg)},
     customdata:M.ym.map((v, i) => [v*100, M.yf[i]*100]),
-    hovertemplate:'%{x}: model %{customdata[0]:+.1f}% vs FTSE 100 %{customdata[1]:+.1f}%<br>difference %{y:+.1f} points<extra></extra>'}],
-    LAYOUT('Backtest: each year, model minus FTSE 100', {height:280, hovermode:'closest', showlegend:false,
+    hovertemplate:'%{x}: model %{customdata[0]:+.1f}% vs FTSE 250 %{customdata[1]:+.1f}%<br>difference %{y:+.1f} points<extra></extra>'}],
+    LAYOUT('Backtest: each year, model minus FTSE 250', {height:280, hovermode:'closest', showlegend:false,
       xaxis:{type:'category', gridcolor:C.line, linecolor:C.line}, yaxis:{ticksuffix:'%', gridcolor:C.line, zerolinecolor:'#9aa3b2'}}),
     {displayModeBar:false, responsive:true});
 }

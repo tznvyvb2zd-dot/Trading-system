@@ -1,15 +1,17 @@
-name: Intraday drop alerts
+name: Intraday alerts + dashboard refresh
 
 on:
   schedule:
-    - cron: "23,53 7-16 * * 1-5"  # every 30 min, London market hours (script skips if run late/out of hours)
+    - cron: "23,53 7-16 * * 1-5"  # every 30 min, London market hours (scripts skip if run late/out of hours)
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# One job does both the drop alerts and the dashboard refresh, so they share one checkout and one commit.
+# Same group as the daily run: they queue behind each other and never push at the same time.
 concurrency:
-  group: daily-run                # never overlaps with the daily run (both commit)
+  group: daily-run
   cancel-in-progress: false
 
 jobs:
@@ -27,9 +29,14 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python src/alerts.py
-      - name: Remember alerts sent today
+      - name: Refresh dashboard with live prices
+        continue-on-error: true       # a failed refresh must never block the alerts
+        run: python src/intraday.py
+      - name: Save
         run: |
           git config user.name "trading-bot"
           git config user.email "trading-bot@users.noreply.github.com"
-          git add data/uk_alerts_sent.json
-          git diff --cached --quiet || (git commit -m "Alerts $(date -u +%F)" && git pull --rebase -q origin main && git push)
+          git add data/uk_alerts_sent.json docs
+          git diff --cached --quiet && exit 0
+          git commit -m "Intraday refresh $(TZ=Europe/London date +'%F %H:%M') UK"
+          for i in 1 2 3 4 5; do git pull --rebase -q origin main && git push && break; sleep $((RANDOM % 20 + 5)); done

@@ -10,6 +10,7 @@ A machine-learning stock-picking system for the **FTSE 350** that runs **every w
 |---|---|
 | **Monthly** (every ~21 trading days) | Re-runs an honest walk-forward backtest on the **point-in-time FTSE 350** (incl. companies that later left the index), picks the best model, and re-picks the **top 10** (max 2 per sector) |
 | **Every weekday** (22:30 UTC) | Re-scores all members. **Daily check:** if a holding's 10-day smoothed rank falls below **50**, sell it and buy the best-ranked replacement (max 2 swaps/day). Values the portfolio vs FTSE 100 and FTSE 250 trackers |
+| **Every ~30 min, 08:00–16:30 UK** | `src/intraday.py` (in the *Intraday alerts + dashboard refresh* workflow) re-prices the holdings and FTSE trackers (~15 min delayed) and refreshes the dashboard's "today so far". No retraining or trading; the report card stays on daily closes |
 
 Costs on every trade: **0.5% stamp duty + ~0.1% spread on UK buys**, ~0.1% spread on sells.
 

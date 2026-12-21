@@ -854,6 +854,7 @@ def main():
     from dashboard import build_dashboard
     (DOCS / "index.html").write_text(build_dashboard(results, backtest, nav), encoding="utf-8")
     (DOCS / ".nojekyll").write_text("")
+    (DOCS / "live.json").unlink(missing_ok=True)          # today's close replaces the intraday (src/intraday.py) view
     notify_evening(results, monthly, trades, alerts)
     log(f"done: paper £{value:.2f} | " + ", ".join(f"{k} £{v:.2f}" for k, v in bvals.items()))
 

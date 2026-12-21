@@ -7,6 +7,7 @@ explanation. Plotly via CDN.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 
@@ -95,6 +96,24 @@ def _names():
         return {t: clean(n) for t, n in zip(d["ticker"], d["long"]) if isinstance(n, str)}
     except Exception:  # noqa: BLE001
         return {}
+
+
+def _uk_time(utc_str):
+    """'2026-12-21 22:48' (UTC) -> 'Mon 21 Dec, 22:48 UK time'."""
+    from zoneinfo import ZoneInfo
+    try:
+        t = datetime.strptime(str(utc_str), "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Europe/London"))
+    except ValueError:
+        return f"{utc_str} UTC"
+    return t.strftime("%a %-d %b, %H:%M") + " UK time"
+
+
+def _since_label(live):
+    """'Today so far' when the last close was the previous weekday, otherwise name the close we're measuring from."""
+    prev = str(np.busday_offset(np.datetime64(live["date"]), -1, roll="backward"))
+    if live["base_date"] >= prev:
+        return "Today so far"
+    return "Since the last close (" + pd.Timestamp(live["base_date"]).strftime("%-d %b") + ")"
 
 
 def _light(level):
@@ -274,12 +293,19 @@ def _health_html(mh, buffer):
     than the {BENCH_NAME}. Even a good model has plenty of red years.</p></div>"""
 
 
-def _holdings_html(results, mh, names, buffer):
+def _holdings_html(results, mh, names, buffer, live=None):
     rows = []
+    lh = (live or {}).get("holdings") or {}
+    lbl = _since_label(live) if live else ""
+    short = "today" if lbl == "Today so far" else lbl.replace("Since the last close (", "since ").rstrip(")")
     for h in results["holdings"]:
         t, r = h["ticker"], h["rank_today"]
         nm, f = escape(names.get(t, t.replace(".L", ""))), mh["per_f100"].get(t)
-        ret = h["return_since_entry"]
+        lv = lh.get(t) or {}
+        ret = lv.get("since_entry", h["return_since_entry"])
+        day = lv.get("day")
+        day_chip = "" if day is None else f"<span class='today-mv {_cls(day)}' title='{lbl}'>{_pct(day, dp=1)} {short}</span>"
+        day_txt = "" if day is None else f" {lbl} it is <b class='{_cls(day)}'>{_pct(day, dp=1)}</b> (live, ~15 min delayed)."
         safe = "safe" if r <= buffer else "in the sell zone"
         zone = (f"in the model's top {TOP_N}: a favourite" if r <= TOP_N else
                 f"inside the top {buffer}, so it's kept" if r <= buffer else
@@ -291,17 +317,19 @@ def _holdings_html(results, mh, names, buffer):
         mcls = "b-top" if r <= TOP_N else ("b-mid" if r <= buffer else "b-out")
         rows.append(f"""<details class="hold"><summary>
       <div class="h-l"><b>{escape(t.replace('.L', ''))}</b><span class="muted">{nm}</span></div>
-      <div class="h-r">{_badge(r, buffer)}<span class="{_cls(ret)}">{_pct(ret, dp=1)}</span></div></summary>
+      <div class="h-r">{day_chip}{_badge(r, buffer)}<span class="{_cls(ret)}">{_pct(ret, dp=1)}</span></div></summary>
       <div class="h-x"><p>{nm} ({escape(h['sector'])}) was bought on {escape(h['entry_date'])} and is
-      <b class="{_cls(ret)}">{_pct(ret, dp=1)}</b> since.{vs}</p>
+      <b class="{_cls(ret)}">{_pct(ret, dp=1)}</b> since.{vs}{day_txt}</p>
       <p>Today the model ranks it <b>#{r}</b> of about 350, {zone}.</p>
       <div class="meter"><div class="{mcls}" style="width:{meter * 100:.0f}%"></div><i style="left:{(1 - (buffer - 1) / 350) * 100:.0f}%"></i></div>
       <div class="meter-l muted small"><span>#350</span><span>sell line #{buffer}</span><span>#1</span></div>
-      <p class="muted small">Paper value £{h['value_gbp']:.2f} · status: {safe}</p></div></details>""")
+      <p class="muted small">Paper value £{lv.get('value_gbp', h['value_gbp']):.2f} · status: {safe}</p></div></details>""")
     return "".join(rows)
 
 
-def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
+def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | None = None) -> str:
+    """`nav` is the daily record (closes only). `live` (from intraday.py) adds today-so-far prices on top of it for
+    section 1 and the holdings; the report card (section 2) always uses the daily closes."""
     v, model, buffer = results["verdict"], results["model"], results["buffer_rank"]
     td = results["today"]
     e = lambda x: escape(str(x))
@@ -313,9 +341,15 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     # ---------------- data for the in-browser parts
     tot = sum(h["value_gbp"] for h in results["holdings"]) or 1
     cols = ["date", "portfolio_gbp", "FTSE 100 tracker", "FTSE 250 tracker"]
+    nav_rows = nav[cols].round(4).values.tolist() if len(nav) else []
+    if live and nav_rows:
+        nav_rows = [r for r in nav_rows if r[0] < live["date"]] + [
+            [live["date"], live["portfolio_gbp"], live["benchmarks"]["FTSE 100 tracker"], live["benchmarks"]["FTSE 250 tracker"]]]
     data = {
-        "nav": nav[cols].round(4).values.tolist() if len(nav) else [],
-        "paper": results["paper"]["value_gbp"],
+        "nav": nav_rows,
+        "live": None if not live else {"t": live["as_of_uk"][-5:], "bd": live["bench_day"], "base": live["base_date"],
+                                        "lbl": _since_label(live)},
+        "paper": live["portfolio_gbp"] if live else results["paper"]["value_gbp"],
         "holdings": [{"t": h["ticker"].replace(".L", ""), "n": names.get(h["ticker"], ""), "s": h["sector"],
                       "w": h["value_gbp"] / tot, "px": h.get("price_gbp"), "r": h["rank_today"]} for h in results["holdings"]],
         "trades": [{"t": t["ticker"].replace(".L", ""), "n": names.get(t["ticker"], ""), "a": t["action"], "c": t["change_gbp"],
@@ -370,7 +404,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
                       ("Why", lambda a: f"<span class='muted wrap'>{e(a.get('why', ''))}</span>")]) + "</details>")
 
     # ---------------- 4 · holdings
-    holdings = _holdings_html(results, mh, names, buffer)
+    holdings = _holdings_html(results, mh, names, buffer, live)
     held = {h["ticker"] for h in results["holdings"]}
     watch = _table(results["watchlist"], [
         ("#", lambda w: w["rank"]),
@@ -428,6 +462,17 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
                     "The model was fixed in advance using 2012–2023, with 2024–26 kept locked away as a fair final test.</p>")
 
     my = results.get("my_portfolio") or {}
+    if live:
+        stamp = (f"<span class='live-dot'></span>Live · updated {e(_uk_time(live['as_of_utc']))} · "
+                 f"prices ~{live.get('delay_min', 15)} min delayed")
+        live_note = ("<p class='muted small live-note'>🕒 Prices refresh about every 30 minutes while the London market is open "
+                     "(they're ~15 minutes behind). The picks, trades and report card are still worked out once a day, "
+                     "after the close.</p>")
+        today_live = ("<p class='muted small'>Trades are only decided after the market closes, so this is still last "
+                      "night's decision. Tonight's run updates it.</p>")
+    else:
+        stamp = f"Updated {e(_uk_time(results['generated_at_utc']))} · closing prices for {e(results['market_date'])}"
+        live_note, today_live = "", ""
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <meta name="theme-color" content="{BG}"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -435,7 +480,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
 <title>Trading System · {e(results['market_date'])}</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script><style>{CSS}</style></head><body>
 <header class="top"><div class="top-row"><div><div class="brand">🇬🇧 Trading System</div>
-<div class="sub">FTSE 350 stock picker · prices to {e(results['market_date'])}</div></div>
+<div class="sub">FTSE 350 stock picker</div><div class="stamp">{stamp}</div></div>
 <button type="button" class="help" data-g="howitworks" aria-label="How this works">?</button></div>
 <nav class="jump" id="jump">
   <a href="#you">💷 Me</a><a href="#model">🩺 Model</a><a href="#today">📅 Today</a><a href="#own">📊 Holdings</a>
@@ -453,6 +498,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <div class="hero-l">My portfolio today</div>
     <div id="myValue" class="hero-v">£–</div>
     <div id="myChange" class="hero-c"></div>
+    <div id="myToday" class="hero-t"></div>
     <div id="mySince" class="muted small"></div>
     <div id="mySentence" class="sentence"></div>
     <div class="chips"><div class="chip"><span>Same £ in a {T('ftse100', 'FTSE 100')} fund</span><b id="vs100">–</b></div>
@@ -461,6 +507,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
   </div>
   <div class="card plot"><div class="seg" id="range"><button data-r="all" class="on">All</button><button data-r="20">Last month</button><button data-r="5">Last week</button></div>
     <div id="myChart"></div><p id="myChartNote" class="muted small pad"></p></div>
+  {live_note}
   <details class="card fold"><summary><span class="card-h">💼 How much of each stock I should own</span><span class="chev">▾</span></summary>
     <div id="mySplit"></div>
     <p class="muted small">Your current value split across the model's 10 stocks (more money in its higher-ranked picks: about 14% in #1 down to 6% in #10). Buying from
@@ -477,7 +524,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
 <section id="today" class="sec">
   <div class="sec-h"><span class="num">3</span><div><h2>What do I need to do today?</h2>
     <p>Each weekday evening the model checks your stocks. If anything needs buying or selling, it shows here and pings your phone.</p></div></div>
-  <div class="card today-card"><div class="today-h">{today_h}</div><p>{today_p}</p><div id="todayTrades"></div>
+  <div class="card today-card"><div class="today-h">{today_h}</div><p>{today_p}</p>{today_live}<div id="todayTrades"></div>
     <div class="kv-row"><div><span class="muted">Today's run</span><b>{e(td['type'])}</b></div>
     <div><span class="muted">Next {T('rebalance', 're-pick')}</span><b>{results['next_rebalance_in_trading_days']} trading days</b></div>
     <div><span class="muted">Last re-pick</span><b>{e(results['last_rebalance'])}</b></div></div></div>
@@ -534,7 +581,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame) -> str:
     <p class="muted small">{T('greeks', 'What do delta, gamma, vega, theta and rho mean?')}</p></div>
 </details>
 
-<p class="muted small center foot">⚠️ Paper trading and research only, not financial advice. Updated {e(results['generated_at_utc'])} UTC ·
+<p class="muted small center foot">⚠️ Paper trading and research only, not financial advice. Picks updated {e(_uk_time(results['generated_at_utc']))} ·
 <a href="results.json">raw data</a> · <a href="{REPO}">GitHub</a></p>
 </main>
 <div class="sheet-bg" id="sheetBg"></div>
@@ -585,6 +632,10 @@ font-size:13px;cursor:pointer}
 .hero{padding:18px 16px}.hero-l{color:var(--muted);font-size:13px}
 .hero-v{font-size:42px;font-weight:750;letter-spacing:-1px;margin:2px 0;font-variant-numeric:tabular-nums}
 .hero-c{font-size:15px;font-weight:650;margin-bottom:4px}
+.hero-t{font-size:13.5px;font-weight:600;margin-bottom:4px}.hero-t:empty{display:none}
+.stamp{font-size:11.5px;font-weight:600;color:var(--text);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18);flex:none}
+.today-mv{font-size:11.5px;font-weight:600}.live-note{margin:-4px 4px 12px}
 .sentence{margin-top:10px;font-size:14px;line-height:1.5}
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .chip{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
@@ -810,6 +861,13 @@ function render(cfg){
   const ch = last.me - amt, r = amt ? ch/amt : 0;
   document.getElementById('myValue').textContent = gbp(last.me);
   document.getElementById('myChange').innerHTML = `<span class="${cls(ch)}">${ch>=0?'▲':'▼'} ${gbp(Math.abs(ch))} · ${pct(r)}</span> <span class="muted small">since you started</span>`;
+  const tEl = document.getElementById('myToday');
+  if (D.live && series.length >= 2) {
+    const p = series[series.length-2], dm = last.me - p.me, dr = p.me ? dm/p.me : 0, bd = D.live.bd || {};
+    const b = (k, n) => bd[k] == null ? '' : ` · ${n} <span class="${cls(bd[k])}">${pct(bd[k])}</span>`;
+    tEl.innerHTML = `${esc(D.live.lbl)}: <span class="${cls(dm)}">${dm>=0?'▲':'▼'} ${gbp(Math.abs(dm))} · ${pct(dr)}</span>` +
+      `<span class="muted small">${b('FTSE 250 tracker','FTSE 250')}${b('FTSE 100 tracker','FTSE 100')} · as of ${esc(D.live.t)}</span>`;
+  } else tEl.innerHTML = '';
   document.getElementById('mySince').textContent = `Started with ${gbp(amt)} on ${fmtDate(start)}` +
     (series.length ? '' : ' · tracking begins at the first market close on/after this date');
   document.getElementById('vs100').textContent = gbp(last.f100);
@@ -836,7 +894,8 @@ function render(cfg){
         xaxis:{type:'date', tickformat:'%d %b', gridcolor:C.line, linecolor:C.line, zeroline:false},
         yaxis:{tickprefix:'£', gridcolor:C.line, linecolor:C.line, zeroline:false}}),
       {displayModeBar:false, responsive:true});
-    note.textContent = 'Above the grey line = you have more than you put in. Blue above dashed = beating the market.';
+    note.textContent = 'Above the grey line = you have more than you put in. Blue above dashed = beating the market.' +
+      (D.live ? ` The last point is today so far (live, ${D.live.t} UK time); the rest are closing prices.` : '');
   } else {
     el.style.height = '0px';
     note.innerHTML = '📈 <b>Your chart starts soon.</b> It appears after two market closes from your start date (the system updates every weekday evening).';

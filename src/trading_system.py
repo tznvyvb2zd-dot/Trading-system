@@ -62,6 +62,8 @@ RANDOM_CURVE = "Random stocks (typical)"
 N_RANDOM = 20             # honesty check: random portfolios run under exactly the same rules
 RISK_FREE = 0.0375            # Bank of England Bank Rate (Black-Scholes default and Sharpe for Markowitz)
 HURDLE = (BUY_COST_BPS + SELL_COST_BPS) / 1e4   # tax rule: a swap must be expected to earn more than its ~0.7% cost
+CLEAR_OUT_PCT = 0.5       # ... except that a holding ranked in the bottom half of the index can always be swapped for a better one.
+                          # 23 Dec 2026 (research_v12, dev 2012-2023): Sharpe 0.57 vs 0.50, ahead in 9 of 10 tests, ~61 vs 14 swaps a year
 DROP_DAY = -0.08          # sudden-drop alert: down 8%+ in a day ...
 DROP_TOTAL = -0.15        # ... or 15%+ since bought; SELL if the raw (unsmoothed) rank is also worse than BUFFER_RANK
 ENSEMBLE_SEEDS = list(range(10))   # "LightGBM ranked" = average of 10 seeds (see SeedEnsemble)
@@ -495,11 +497,19 @@ def score_slopes(score_w, fwd_ex, members):
 
 def tax_check(old, new, pct, slope, forced=()):
     """(go_ahead, expected_gain). Swap only if slope x rank improvement beats the ~0.7% round-trip cost.
+    A holding ranked in the bottom half of the index (CLEAR_OUT_PCT) goes for any expected gain above zero.
     Forced sells (sudden drop, left the index) and days without a calibration always go ahead."""
     if old in forced or slope is None or not np.isfinite(slope) or pd.isna(pct.get(old)) or pd.isna(pct.get(new)):
         return True, None
     gain = float(slope * (pct[new] - pct[old]))
-    return gain > HURDLE, gain
+    return gain > (0.0 if pct[old] < CLEAR_OUT_PCT else HURDLE), gain
+
+
+def swap_reason(new, gain):
+    if gain is None:
+        return ""
+    why = f"beats the {HURDLE:.1%} tax" if gain > HURDLE else "old stock was in the bottom half of the rankings"
+    return f"{new.replace('.L', '')} expected {gain:+.1%} better, {why}"
 
 
 def monthly_swaps(held, ranked, pct, slope, live, sector_of):
@@ -816,8 +826,7 @@ def main():
                 why_of[n] = f"monthly re-pick: new slot (now holding {TOP_N})"
             picks = fill_up(picks, scores.index, sector_of)
             for o, n, g in m_swaps:
-                why_of[o] = f"monthly re-pick: {n.replace('.L', '')} expected {g:+.1%} better, beats the {HURDLE:.1%} tax" \
-                    if g is not None else "left the index"
+                why_of[o] = f"monthly re-pick: {swap_reason(n, g)}" if g is not None else "left the index"
                 why_of[n] = f"monthly re-pick: replaces {o.replace('.L', '')}"
         else:
             picks = pick_with_caps(scores.index, TOP_N, MAX_PER_SECTOR, sector_of)
@@ -862,7 +871,7 @@ def main():
                        f"and model rank fell to {int(raw_rank.get(old, 999))}")
             else:
                 why = f"10-day smoothed rank fell below {BUFFER_RANK}" + (
-                    f"; {new.replace('.L', '')} expected {gain:+.1%} better, beats the {HURDLE:.1%} tax" if gain is not None else "")
+                    f"; {swap_reason(new, gain)}" if gain is not None else "")
             trades += trade(state, today, [old], {new: amount}, prices_today, why=why)
         log(f"daily check: {len(swaps) - len(held_back)} swap(s); held back by tax rule {held_back}; drop alerts {drop_hits}")
 
@@ -910,7 +919,7 @@ def main():
         "today": {"type": "monthly re-pick" if monthly else "daily check", "trades": trades, "drop_alerts": alerts,
                   "held_back": [{"keep": o, "instead_of": n, "expected_gain": None if g is None else round(g, 4)}
                                 for o, n, g in held_back]},
-        "tax_rule": {"hurdle": HURDLE, "slope_raw": slope_raw, "slope_smooth": slope_smooth},
+        "tax_rule": {"hurdle": HURDLE, "clear_out_pct": CLEAR_OUT_PCT, "slope_raw": slope_raw, "slope_smooth": slope_smooth},
         "last_trades": {"date": state.get("last_trade_date"), "trades": state.get("last_trades", [])},
         "last_rebalance": state["last_rebalance"],
         "next_rebalance_in_trading_days": max(H - len(dates[dates > pd.Timestamp(state["last_rebalance"])]), 0),

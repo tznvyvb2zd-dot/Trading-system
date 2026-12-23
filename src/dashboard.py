@@ -392,7 +392,8 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
         extra += (f"<details class='card fold'><summary><span class='card-h'>🧾 Swaps skipped to save tax ({len(hb)})</span>"
                   "<span class='chev'>▾</span></summary><p class='muted small'>The model slightly preferred another stock, but the "
                   f"expected gain was smaller than the {tr.get('hurdle', 0.007):.1%} it costs to swap ({T('stamp', 'stamp duty')} + "
-                  f"spread), so the {T('taxrule', 'tax rule')} keeps what you have. Fewer trades = less money lost to costs.</p>" + _table(hb, [
+                  f"spread), so the {T('taxrule', 'tax rule')} keeps what you have."
+                  + (" This only applies to stocks still ranked in the top half." if tr.get("clear_out_pct") else "") + "</p>" + _table(hb, [
                       ("Keep", lambda a: f"<b>{nm(a['keep'])}</b>"), ("Instead of", lambda a: nm(a["instead_of"])),
                       ("Expected gain", lambda a: "–" if a["expected_gain"] is None else _pct(a["expected_gain"]))]) + "</details>")
     lt = (results.get("last_trades") or {})
@@ -453,7 +454,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
                 ("Monthly", lambda r: f"{r['sharpe_monthly']:.2f}"), ("Daily check", lambda r: f"{r['sharpe_daily']:.2f}"),
                 ("No tax rule", lambda r: f"{r['sharpe_daily_no_tax_rule']:.2f}" if "sharpe_daily_no_tax_rule" in r else "–")]) +
                 f"<p class='muted small'>{T('sharpe', 'Sharpe')} for each way of running the model, after costs. “No tax rule” is the "
-                f"daily check without the {T('taxrule', 'tax rule')}: lower, which is why the rule is on.</p></div>")
+                f"daily check without the {T('taxrule', 'tax rule')}: far more trading, so its score depends most on costs staying low.</p></div>")
         auc = ", ".join(f"{SHORT.get(k, k)} {val:.3f}" for k, val in (bt.get("auc") or {}).items())
         cov = bt.get("coverage") or {}
         cov_txt = f"{min(cov.values()):.0%}–{max(cov.values()):.0%}" if cov else "–"
@@ -534,7 +535,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
       <li><b>Score every stock.</b> Each evening the model gives all ~350 FTSE 350 stocks a {T('score', 'score')} for how likely they
       are to beat the others over the next month, then puts them in order ({T('rank', 'rank')} #1 = favourite).</li>
       <li><b>Once a month, re-pick.</b> It aims to hold the top 15, with more money in its favourites (about 14% down to 6%), but only swaps a stock if the expected gain beats
-      the ~0.7% cost of swapping (the {T('taxrule', 'tax rule')}).</li>
+      the ~0.7% cost of swapping, or if the stock has sunk into the bottom half of the rankings (the {T('taxrule', 'tax rule')}).</li>
       <li><b>Every day, check.</b> A stock is sold if its {T('smoothed', '10-day average rank')} falls below #{buffer}
       (the {T('buffer', 'sell line')}), at most {results.get('max_swaps_per_day', 2)} swaps a day.</li>
       <li><b>Safety net.</b> If a stock drops 8%+ in a day or 15%+ since bought <i>and</i> the model ranks it below #{buffer}, it's sold.</li>
@@ -765,7 +766,8 @@ const GLOSS = {
   between the buy and sell price) and each swap costs around 0.6–0.7%.</p><p>That's why the model avoids swapping for small gains.</p>`],
  taxrule:['The tax rule', `<p>The model only swaps a stock if it expects the new one to gain <b>more than the ~0.7% cost</b> of swapping.</p>
   <p class="eg">Example: the model prefers stock B over A, but only by an expected 0.3%. Swapping would cost 0.7%, so you'd be 0.4% worse off. It keeps A.</p>
-  <p>This cut trading from about 330 to 27 trades a year in testing.</p>`],
+  <p><b>The exception:</b> a stock that sinks into the bottom half of the rankings can always be swapped for a better one, so you don't get stuck with it.
+  In 2012–2023 tests this meant about 61 swaps a year instead of 14, and slightly better results after costs.</p>`],
  rebalance:['Re-pick (rebalance)', `<p>Once a month the model looks afresh at its top 15 and swaps out anything it no longer rates, as long as the swap is worth the tax.
   Between re-picks, the daily check only sells stocks that have clearly fallen out of favour.</p>`],
  drawdown:['Worst fall (drawdown)', `<p>The biggest drop from a high point to the low point that followed, before it recovered.</p>

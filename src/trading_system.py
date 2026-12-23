@@ -36,9 +36,13 @@ DATA, DOCS = ROOT / "data", ROOT / "docs"
 UKDIR = ROOT / "data" / "uk"                      # membership + sector files (committed)
 MEMBERSHIP = UKDIR / "ftse350_membership.csv"
 SECTORS = UKDIR / "ftse350_sectors.csv"
+BAD_CLOSES = DATA / "uk_bad_closes.csv"           # days whose Yahoo close was wrong (see fix_bad_closes)
+BAD_CLOSE_GAP = 0.03                              # daily close vs last hourly price: normally within 1%
 
 MARKET = "ISF.L"                                  # iShares Core FTSE 100: market proxy for features
 BENCHMARKS = {"FTSE 100 tracker": "ISF.L", "FTSE 250 tracker": "MIDD.L"}
+INDEX_OF = {"ISF.L": "^FTSE", "MIDD.L": "^FTMC"}   # fills days when Yahoo has no price for a tracker fund
+STALE_DAYS = 4            # weekdays without new prices before a warning push (a long bank-holiday weekend is 3)
 START = "2010-01-01"
 H = 21                    # monthly re-pick + prediction horizon (trading days)
 TRAIN_STEP = 5            # train on every 5th day (overlapping monthly targets add little)
@@ -141,6 +145,39 @@ def clean_prices(close):
     return c
 
 
+def fix_bad_closes(close, members, dates, window=30):
+    """On 21 Dec 2026 Yahoo gave the net asset value instead of the share price as the close of ~80 investment trusts.
+    Check recent closes against the last hourly price of the same day and use that where they clearly disagree.
+    Corrected days are remembered in BAD_CLOSES, and blanked once they are too old to check."""
+    c = close.copy()
+    start = dates[-1] - pd.Timedelta(days=window)
+    bad = pd.read_csv(BAD_CLOSES, parse_dates=["date"]) if BAD_CLOSES.exists() else pd.DataFrame(columns=["date", "ticker"])
+    for d, t in zip(bad["date"], bad["ticker"]):
+        if d < start and t in c.columns and d in c.index:
+            c.loc[d, t] = np.nan
+    try:
+        kw = dict(start=start.strftime("%Y-%m-%d"), auto_adjust=False, progress=False, threads=True)
+        live = [t for t in members if t in c.columns]
+        daily = yf.download(live, **kw)["Close"]
+        hourly = yf.download(live, interval="60m", **kw)["Close"]
+        hourly = hourly.groupby(hourly.index.tz_convert("Europe/London").date).last()
+        hourly.index = pd.to_datetime(hourly.index)
+        ratio = (hourly.reindex(index=daily.index, columns=daily.columns) / daily).reindex(dates[dates >= start]).stack()
+        ratio = ratio[((ratio - 1).abs() > BAD_CLOSE_GAP) & ratio.between(0.2, 5)]        # x100 = pence/pounds, see clean_prices
+    except Exception as e:  # noqa: BLE001
+        log(f"hourly price check failed ({e}); using the daily closes as they are")
+        return c
+    for (d, t), k in ratio.items():
+        c.loc[d, t] *= k
+    if len(ratio):
+        log(f"corrected {len(ratio)} closes that disagree with the hourly prices: "
+            + ", ".join(f"{d.date()} x{n}" for d, n in ratio.groupby(level=0).size().items()))
+        new = pd.DataFrame(list(ratio.index), columns=["date", "ticker"])
+        bad = new if bad.empty else pd.concat([bad, new])
+        bad.drop_duplicates().sort_values(["date", "ticker"]).to_csv(BAD_CLOSES, index=False)
+    return c
+
+
 def market_data():
     want = list(dict.fromkeys([MARKET] + list(BENCHMARKS.values())))
     b, missing = pd.DataFrame(), want
@@ -159,14 +196,45 @@ def market_data():
     # a trading day counts if ANY benchmark fund has a price (one fund's Yahoo feed is sometimes a day late);
     # main() still drops a day if fewer than half the stocks have prices for it
     dates = b[list(dict.fromkeys([MARKET] + list(BENCHMARKS.values())))].dropna(how="all").index
-    if AS_OF:
-        dates = dates[dates <= pd.Timestamp(AS_OF)]
-    else:
-        from zoneinfo import ZoneInfo
-        now = datetime.now(ZoneInfo("Europe/London"))
-        if len(dates) and dates[-1].date() >= now.date() and (now.hour, now.minute) < (16, 45):
-            dates = dates[dates.date < now.date()]          # London still open: today's bar isn't a close yet
+    dates = closed_days(dates)
     return dates, b.reindex(dates).ffill()
+
+
+def closed_days(dates):
+    """Drop days that have no closing price yet (or, with AS_OF, days after it)."""
+    if AS_OF:
+        return dates[dates <= pd.Timestamp(AS_OF)]
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Europe/London"))
+    if len(dates) and dates[-1].date() >= now.date() and (now.hour, now.minute) < (16, 45):
+        dates = dates[dates.date < now.date()]              # London still open: today's bar isn't a close yet
+    return dates
+
+
+def add_missing_days(dates, bench, close, volume, members, window=20):
+    """Yahoo sometimes has no tracker-fund prices for a day London was open (18 + 21 Dec 2026), which hid the day completely.
+    Add recent days on which most index members traded, and move the funds in line with their index on days they lack a price."""
+    recent = closed_days(close.index[close.index > dates[-1] - pd.Timedelta(days=window)])
+    live = [t for t in members if t in close.columns]
+    traded = (close.loc[recent, live].notna() & (volume.loc[recent, live] > 0)).mean(axis=1) >= 0.5
+    extra = recent[traded.values].difference(dates)
+    if len(extra):
+        log(f"tracker funds have no price for {', '.join(str(d.date()) for d in extra)}: using the stocks' trading days")
+    dates = dates.union(extra)
+    bench = bench.reindex(dates)
+    try:
+        start = (dates[-1] - pd.Timedelta(days=2 * window)).strftime("%Y-%m-%d")
+        got, _ = _download(list(INDEX_OF) + list(INDEX_OF.values()), start=start)
+        got = got.reindex(dates[dates > dates[-1] - pd.Timedelta(days=window)])
+        for fund, idx in INDEX_OF.items():
+            for d in got.index[got[fund].isna() & got[idx].notna()]:
+                known = got.index[(got.index < d) & got[fund].notna() & got[idx].notna()]
+                if len(known):
+                    bench.loc[d, fund] = got.loc[known[-1], fund] * got.loc[d, idx] / got.loc[known[-1], idx]
+                    log(f"{fund} {d.date()}: no price, estimated {bench.loc[d, fund]:.2f} from {idx}")
+    except Exception as e:  # noqa: BLE001
+        log(f"index download failed ({e}); carrying the last tracker prices forward")
+    return dates, bench.ffill()
 
 
 def my_portfolio(nav):
@@ -626,6 +694,8 @@ def main():
 
     mask_all, all_tickers, sector_of = load_membership(dates)
     raw_c, raw_v = download_all(all_tickers)
+    dates, bench = add_missing_days(dates, bench, raw_c, raw_v, mask_all.columns[mask_all.iloc[-1].values])
+    mask_all, all_tickers, sector_of = load_membership(dates)
     # only use a day once most index members have a price for it (Yahoo sometimes lags for London stocks)
     while len(dates) > 300:
         live = mask_all.columns[mask_all.loc[dates[-1]].values]
@@ -638,8 +708,14 @@ def main():
     today = dates[-1].strftime("%Y-%m-%d")
     if state.get("last_date") and today <= state["last_date"] and not FORCE_REBALANCE:
         log(f"no new market day since {state['last_date']} (latest {today}): nothing to do")
+        behind = int(np.busday_count(dates[-1].date(), datetime.now(timezone.utc).date()))
+        if behind >= STALE_DAYS and not AS_OF:
+            from notify import send
+            send("⚠️ No new prices", f"The evening update has had no new London prices since {today}, so the rankings are out of date. "
+                 "Don't trade on them until this is fixed.", priority=4, tags=["warning"])
         return
-    raw_c = clean_prices(raw_c.reindex(dates))
+    raw_c = fix_bad_closes(raw_c.reindex(dates), mask_all.columns[mask_all.iloc[-1].values], dates)
+    raw_c = clean_prices(raw_c)
     raw_v = raw_v.reindex(dates)
     have = [t for t in all_tickers if t in raw_c.columns and raw_c[t].notna().sum() > 300]
     close, volume = raw_c[have].ffill(), raw_v[have].fillna(0)
@@ -702,6 +778,17 @@ def main():
         if np.isfinite(px) and p.get("last_px"):
             day_ret[t] = px / p["last_px"] - 1
             since_entry[t] = px / p["entry_px"] - 1
+
+    # --- days missed since the last run: record their closing values (no trades are made for them)
+    skipped = []
+    if state.get("positions") and state.get("last_date"):
+        for d in dates[(dates > pd.Timestamp(state["last_date"])) & (dates < dates[-1])]:
+            moved = {t: float(close[t].get(d, np.nan)) / p["last_px"] if t in close and p.get("last_px") else 1.0
+                     for t, p in state["positions"].items()}
+            v = state["cash_gbp"] + sum(p["value_gbp"] * (moved[t] if np.isfinite(moved[t]) else 1.0)
+                                        for t, p in state["positions"].items())
+            skipped.append({"date": d.strftime("%Y-%m-%d"), "portfolio_gbp": round(v, 4),
+                            **{k: round(state["bench_units"][k] * float(bench.loc[d, tk]), 4) for k, tk in BENCHMARKS.items()}})
 
     # --- mark to market
     if state.get("positions"):
@@ -795,7 +882,8 @@ def main():
     nav_path = DATA / "uk_nav.csv"
     nav = pd.read_csv(nav_path) if nav_path.exists() else pd.DataFrame()
     row = {"date": today, "portfolio_gbp": round(value, 4), **{k: round(v, 4) for k, v in bvals.items()}}
-    nav = pd.concat([nav[nav["date"] != today] if len(nav) else nav, pd.DataFrame([row])], ignore_index=True).sort_values("date")
+    new_rows = pd.DataFrame(skipped + [row])
+    nav = pd.concat([nav[~nav["date"].isin(new_rows["date"])] if len(nav) else nav, new_rows], ignore_index=True).sort_values("date")
     nav.to_csv(nav_path, index=False)
     state["last_date"] = today
     write_json(state_path, state)

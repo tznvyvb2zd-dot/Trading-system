@@ -147,6 +147,30 @@ def clean_prices(close):
     return c
 
 
+def fill_blank_closes(close, volume, members, window=30):
+    """On 23 Dec 2026 Yahoo listed the day's volume for every stock but left the closes blank, even the next morning.
+    Fill recent blanks on finished days that traded with the last hourly price of that day (normally within 1% of the close)."""
+    c = close.copy()
+    days = closed_days(c.index[c.index > c.index[-1] - pd.Timedelta(days=window)])
+    live = [t for t in members if t in c.columns]
+    blank = c.loc[days, live].isna() & (volume.loc[days, live] > 0)
+    blank = blank.loc[blank.any(axis=1), blank.any(axis=0)]
+    if blank.empty:
+        return c
+    try:
+        hourly = yf.download(list(blank.columns), start=blank.index[0].strftime("%Y-%m-%d"), interval="60m",
+                             auto_adjust=False, progress=False, threads=True)["Close"]
+        hourly = hourly.groupby(hourly.index.tz_convert("Europe/London").date).last()
+        hourly.index = pd.to_datetime(hourly.index)
+        fill = hourly.reindex(index=blank.index, columns=blank.columns).where(blank)
+    except Exception as e:  # noqa: BLE001
+        log(f"hourly prices for blank closes failed ({e}); leaving them blank")
+        return c
+    c.loc[blank.index, blank.columns] = c.loc[blank.index, blank.columns].fillna(fill)
+    log("filled blank closes from hourly prices: " + ", ".join(f"{d.date()} x{n}" for d, n in fill.notna().sum(axis=1).items()))
+    return c
+
+
 def fix_bad_closes(close, members, dates, window=30):
     """On 21 Dec 2026 Yahoo gave the net asset value instead of the share price as the close of ~80 investment trusts.
     Check recent closes against the last hourly price of the same day and use that where they clearly disagree.
@@ -704,6 +728,7 @@ def main():
 
     mask_all, all_tickers, sector_of = load_membership(dates)
     raw_c, raw_v = download_all(all_tickers)
+    raw_c = fill_blank_closes(raw_c, raw_v, mask_all.columns[mask_all.iloc[-1].values])
     dates, bench = add_missing_days(dates, bench, raw_c, raw_v, mask_all.columns[mask_all.iloc[-1].values])
     mask_all, all_tickers, sector_of = load_membership(dates)
     # only use a day once most index members have a price for it (Yahoo sometimes lags for London stocks)

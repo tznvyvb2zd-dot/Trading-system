@@ -30,3 +30,7 @@ date,ticker,action,change_gbp,cost_gbp,why
 2026-12-17,VTY.L,BUY,8.26,0.05,monthly re-pick
 2026-12-17,HBR.L,BUY,7.9,0.047,monthly re-pick
 2026-12-17,HFG.L,BUY,7.53,0.045,monthly re-pick
+2026-12-23,PTEC.L,SELL,-5.78,0.006,"10-day smoothed rank fell below 75; HMSO expected +0.4% better, old stock was in the bottom half of the rankings"
+2026-12-23,HMSO.L,BUY,5.74,0.034,replacement
+2026-12-23,ROR.L,SELL,-4.23,0.004,"10-day smoothed rank fell below 75; THRL expected +0.4% better, old stock was in the bottom half of the rankings"
+2026-12-23,THRL.L,BUY,4.2,0.025,replacement

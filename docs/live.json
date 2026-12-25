@@ -1,0 +1,96 @@
+{
+ "as_of_utc": "2026-12-24 14:54",
+ "as_of_uk": "2026-12-24 14:54",
+ "date": "2026-12-24",
+ "base_date": "2026-12-23",
+ "portfolio_gbp": 98.7113,
+ "day_change": 0.0025,
+ "benchmarks": {
+  "FTSE 100 tracker": 101.8785,
+  "FTSE 250 tracker": 101.0978
+ },
+ "bench_day": {
+  "FTSE 100 tracker": 0.003,
+  "FTSE 250 tracker": 0.0027
+ },
+ "holdings": {
+  "TATE.L": {
+   "day": 0.0027,
+   "since_entry": 0.008,
+   "value_gbp": 6.415
+  },
+  "GLEN.L": {
+   "day": -0.006,
+   "since_entry": -0.017,
+   "value_gbp": 5.1952
+  },
+  "MNTN.L": {
+   "day": 0.0,
+   "since_entry": 0.0,
+   "value_gbp": 5.4276
+  },
+  "RIO.L": {
+   "day": -0.002,
+   "since_entry": 0.0031,
+   "value_gbp": 4.6923
+  },
+  "MTO.L": {
+   "day": 0.0009,
+   "since_entry": 0.0222,
+   "value_gbp": 5.7027
+  },
+  "HSBA.L": {
+   "day": 0.011,
+   "since_entry": -0.0676,
+   "value_gbp": 7.1102
+  },
+  "HANA.L": {
+   "day": 0.0063,
+   "since_entry": -0.0062,
+   "value_gbp": 6.0973
+  },
+  "BGEO.L": {
+   "day": 0.0095,
+   "since_entry": 0.1507,
+   "value_gbp": 7.8604
+  },
+  "IHG.L": {
+   "day": -0.0038,
+   "since_entry": -0.0017,
+   "value_gbp": 8.9813
+  },
+  "TMPL.L": {
+   "day": 0.0011,
+   "since_entry": 0.0363,
+   "value_gbp": 8.9433
+  },
+  "VTY.L": {
+   "day": 0.0191,
+   "since_entry": -0.0326,
+   "value_gbp": 7.9933
+  },
+  "HBR.L": {
+   "day": -0.0115,
+   "since_entry": 0.0403,
+   "value_gbp": 8.2131
+  },
+  "HFG.L": {
+   "day": -0.0014,
+   "since_entry": 0.0267,
+   "value_gbp": 7.7292
+  },
+  "HMSO.L": {
+   "day": 0.0017,
+   "since_entry": 0.0017,
+   "value_gbp": 5.7477
+  },
+  "THRL.L": {
+   "day": 0.0103,
+   "since_entry": 0.0103,
+   "value_gbp": 4.242
+  }
+ },
+ "priced": 15,
+ "n_holdings": 15,
+ "delay_min": 15
+}

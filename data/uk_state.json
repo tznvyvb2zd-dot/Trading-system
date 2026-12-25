@@ -2,23 +2,23 @@
   "cash_gbp": -1.6392419430808705,
   "positions": {
     "TATE.L": {
-      "value_gbp": 6.398042820384809,
-      "last_px": 564.5,
+      "value_gbp": 6.415043819907533,
+      "last_px": 566.0,
       "entry_px": 561.5,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 5.615,
-      "rank_today": 40,
+      "rank_today": 32,
       "sector": "Food Producers"
     },
     "GLEN.L": {
-      "value_gbp": 5.226335900133339,
-      "last_px": 486.0,
+      "value_gbp": 5.232271021818974,
+      "last_px": 486.5519104003906,
       "entry_px": 491.45001220703125,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 4.914500122070312,
-      "rank_today": 61,
+      "rank_today": 43,
       "sector": "Industrial Metals and Mining"
     },
     "MNTN.L": {
@@ -32,38 +32,38 @@
       "sector": "Investment Trusts"
     },
     "RIO.L": {
-      "value_gbp": 4.701549140738528,
-      "last_px": 6084.0,
+      "value_gbp": 4.692275868271588,
+      "last_px": 6072.0,
       "entry_px": 6053.0,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 60.53,
-      "rank_today": 111,
+      "rank_today": 93,
       "sector": "Industrial Metals and Mining"
     },
     "MTO.L": {
-      "value_gbp": 5.69731445837784,
-      "last_px": 211.8000030517578,
+      "value_gbp": 5.702694276547972,
+      "last_px": 212.0,
       "entry_px": 207.39999389648438,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 2.073999938964844,
-      "rank_today": 24,
+      "rank_today": 21,
       "sector": "Support Services"
     },
     "HSBA.L": {
-      "value_gbp": 7.032801944087913,
-      "last_px": 1217.199951171875,
+      "value_gbp": 7.113691880965119,
+      "last_px": 1231.199951171875,
       "entry_px": 1319.800048828125,
       "entry_date": "2026-11-17",
       "currency": "GBp",
       "px_gbp": 13.19800048828125,
-      "rank_today": 51,
+      "rank_today": 62,
       "sector": "Banks"
     },
     "HANA.L": {
-      "value_gbp": 6.059156229898528,
-      "last_px": 318.0,
+      "value_gbp": 6.173479932349444,
+      "last_px": 324.0,
       "entry_px": 322.0,
       "entry_date": "2026-11-17",
       "currency": "GBp",
@@ -72,58 +72,58 @@
       "sector": "Investment Trusts"
     },
     "BGEO.L": {
-      "value_gbp": 7.786468584266308,
-      "last_px": 13690.0,
+      "value_gbp": 7.900222690683639,
+      "last_px": 13890.0,
       "entry_px": 12010.0,
       "entry_date": "2026-11-26",
       "currency": "GBp",
       "px_gbp": 120.1,
-      "rank_today": 6,
+      "rank_today": 12,
       "sector": "Banks"
     },
     "IHG.L": {
-      "value_gbp": 9.015210399062216,
-      "last_px": 172.60000610351562,
+      "value_gbp": 9.002152447034023,
+      "last_px": 172.35000610351562,
       "entry_px": 172.25,
       "entry_date": "2026-12-17",
       "currency": "USD",
       "px_gbp": 172.25,
-      "rank_today": 7,
+      "rank_today": 3,
       "sector": "Travel and Leisure"
     },
     "TMPL.L": {
-      "value_gbp": 8.93321406433688,
-      "last_px": 441.5,
+      "value_gbp": 8.943330954556966,
+      "last_px": 442.0,
       "entry_px": 426.5,
       "entry_date": "2026-12-17",
       "currency": "GBp",
       "px_gbp": 4.265,
-      "rank_today": 2,
+      "rank_today": 5,
       "sector": "Collective Investments"
     },
     "VTY.L": {
-      "value_gbp": 7.843244203134284,
-      "last_px": 48.08000183105469,
+      "value_gbp": 7.993322614753932,
+      "last_px": 49.0,
       "entry_px": 50.650001525878906,
       "entry_date": "2026-12-17",
       "currency": "GBp",
       "px_gbp": 0.5065000152587891,
-      "rank_today": 27,
+      "rank_today": 53,
       "sector": "Home Construction"
     },
     "HBR.L": {
-      "value_gbp": 8.308462394296853,
-      "last_px": 261.3999938964844,
+      "value_gbp": 8.257607035260504,
+      "last_px": 259.79998779296875,
       "entry_px": 248.39999389648438,
       "entry_date": "2026-12-17",
       "currency": "GBp",
       "px_gbp": 2.483999938964844,
-      "rank_today": 101,
+      "rank_today": 90,
       "sector": "Oil & Gas Producers"
     },
     "HFG.L": {
-      "value_gbp": 7.740023571302828,
-      "last_px": 712.0,
+      "value_gbp": 7.729152751680211,
+      "last_px": 711.0,
       "entry_px": 692.5,
       "entry_date": "2026-12-17",
       "currency": "GBp",
@@ -132,23 +132,23 @@
       "sector": "Food Producers"
     },
     "HMSO.L": {
-      "value_gbp": 5.737939663605117,
-      "last_px": 354.3999938964844,
+      "value_gbp": 5.744415794765853,
+      "last_px": 354.79998779296875,
       "entry_px": 354.3999938964844,
       "entry_date": "2026-12-23",
       "currency": "GBp",
       "px_gbp": 3.5439999389648436,
-      "rank_today": 5,
+      "rank_today": 2,
       "sector": "Real Estate Investment Trusts"
     },
     "THRL.L": {
-      "value_gbp": 4.198715911368595,
-      "last_px": 116.4000015258789,
+      "value_gbp": 4.242001531764897,
+      "last_px": 117.5999984741211,
       "entry_px": 116.4000015258789,
       "entry_date": "2026-12-23",
       "currency": "GBp",
       "px_gbp": 1.164000015258789,
-      "rank_today": 11,
+      "rank_today": 6,
       "sector": "Real Estate Investment Trusts"
     }
   },
@@ -194,5 +194,5 @@
     }
   ],
   "last_trade_date": "2026-12-23",
-  "last_date": "2026-12-23"
+  "last_date": "2026-12-24"
 }

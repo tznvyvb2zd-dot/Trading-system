@@ -239,7 +239,7 @@ def closed_days(dates):
 
 def add_missing_days(dates, bench, close, volume, members, window=20):
     """Yahoo sometimes has no tracker-fund prices for a day London was open (18 + 21 Dec 2026), which hid the day completely.
-    Add recent days on which most index members traded, and move the funds in line with their index on days they lack a price."""
+    Add recent days on which most index members traded, and on days the funds lack a close use their last hourly price, or else move them in line with their index."""
     recent = closed_days(close.index[close.index > dates[-1] - pd.Timedelta(days=window)])
     live = [t for t in members if t in close.columns]
     traded = (close.loc[recent, live].notna() & (volume.loc[recent, live] > 0)).mean(axis=1) >= 0.5
@@ -252,6 +252,15 @@ def add_missing_days(dates, bench, close, volume, members, window=20):
         start = (dates[-1] - pd.Timedelta(days=2 * window)).strftime("%Y-%m-%d")
         got, _ = _download(list(INDEX_OF) + list(INDEX_OF.values()), start=start)
         got = got.reindex(dates[dates > dates[-1] - pd.Timedelta(days=window)])
+        funds = list(INDEX_OF)
+        if got[funds].isna().any(axis=None):                # first choice: the fund's own last hourly price that day
+            hourly = yf.download(funds, start=start, interval="60m", auto_adjust=False, progress=False)["Close"]
+            hourly = hourly.groupby(hourly.index.tz_convert("Europe/London").date).last()
+            hourly.index = pd.to_datetime(hourly.index)
+            fill = hourly.reindex(index=got.index, columns=funds).where(got[funds].isna()).stack().dropna()
+            for (d, fund), px in fill.items():
+                got.loc[d, fund] = bench.loc[d, fund] = px
+                log(f"{fund} {d.date()}: no close, using the last hourly price {px:.2f}")
         for fund, idx in INDEX_OF.items():
             for d in got.index[got[fund].isna() & got[idx].notna()]:
                 known = got.index[(got.index < d) & got[fund].notna() & got[idx].notna()]

@@ -30,6 +30,9 @@ ALIAS = {"DRTY": ["KESA"], "EIG": ["ETI"], "RWI": ["SKS"], "FLG": ["RSL"], "LCL"
          "BHP": ["BLT"], "BPTY": ["PRTY"], "GYS": ["JPJ"], "HET": ["HNE"], "AML0": ["AML"], "NWG0": ["NWG"], "ALD0": ["ALD"]}
 REUSED = {"XTA": "2013-05-02", "ALPH": "2009-01-01", "AML0": "2016-03-01", "NWG0": "2011-11-01", "ALD0": "2012-10-01"}      # ticker belongs to another company (or has bad data) from this day on
 NOT_BEFORE = {"ALD": "2015-03-01"}
+# archive prices that are wrong: month-end spikes or frozen prices (trusts), and false drops where two archives join
+BAD = {"ELTA", "JAI", "SVI"}
+BAD_DAYS = {"BHP": ["2015-04-03"], "AVV": ["2018-03-01"]}
 # still on Yahoo, often under a new ticker, but missing from the live universe file
 ON_YAHOO = {"888": "EVOK.L", "AML": "AML.L", "AMGO": "AMGO.L", "HLCL": "HLCL.L", "SIA": "PHAR.L", "APF": "ECOR.L", "CPI": "CPI.L",
             "MCB": "MCB.L", "PCFT": "PCFT.L", "ORIT": "ORIT.L"}
@@ -169,9 +172,11 @@ def panel(folder, clean):
     sp = _spans(); srcs = _read(folder)
     C, V, checks = {}, {}, []
     for c, s in srcs.items():
-        if not s or c in ON_YAHOO:
+        if not s or c in ON_YAHOO or c in BAD:
             continue
         p, v, R = _stitch(s, clean)
+        for day in BAD_DAYS.get(c, []):
+            i = p.index.get_loc(day); p.iloc[:i] *= p.iloc[i] / p.iloc[i - 1]
         for a in R.columns[1:]:                                              # do the sources agree?
             z = R[[R.columns[0], a]].dropna()
             if len(z) > 60:

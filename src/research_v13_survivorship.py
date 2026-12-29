@@ -114,13 +114,20 @@ def score(ens):
     fwd_ex = fwd.sub(fwd.mean(axis=1), axis=0)
     slopes = (ts.score_slopes(wide, fwd_ex, members), ts.score_slopes(smooth, fwd_ex, members))
     ic = wide.where(members).corrwith(fwd_ex, axis=1, method="spearman")
-    runs, dead_held, held_names = [], [], {}
+    runs, dead_held, held_names, day_ret, gain = [], [], {}, {'former': [], 'current': []}, {}
     for ph in PHASES:
         rec = Recorder(ret_next)
         r = ts.simulate(wide.iloc[ph:], smooth.iloc[ph:], rec, sector_of, members.iloc[ph:], daily=True, slopes=slopes)
         runs.append(r)
         dead_held.append(np.mean([np.mean([t.endswith(".X") for t in h]) for h in rec.held.values()]))
-        for h in rec.held.values():
+        for day, h in rec.held.items():                                      # equal-amount approximation of who earned the return
+            x = ret_next.loc[day, h].fillna(0.0)
+            f = x.index.str.endswith(".X")
+            for k, v in (("former", x[f]), ("current", x[~f])):
+                if len(v):
+                    day_ret[k].append(float(v.mean()))
+            for t, v in x.items():
+                gain[t] = gain.get(t, 0.0) + v / ts.TOP_N / len(PHASES)
             for t in h:
                 held_names[t] = held_names.get(t, 0) + 1
     st = pd.DataFrame([ts.stats(r) for r in runs])
@@ -131,6 +138,10 @@ def score(ens):
             "cagr": round(float(st["CAGR"].mean()), 4), "worst_dd": round(float(st["Max drawdown"].min()), 3),
             "sharpe_to_2019": cut(None, "2019-12-31"), "sharpe_2020_23": cut("2020-01-01", None),
             "ic": round(float(ic.mean()), 4), "ic_to_2019": round(float(ic[:"2019-12-31"].mean()), 4),
+            "yearly_return_of_holdings": {k: round(float(np.mean(v)) * 252, 3) for k, v in day_ret.items() if v},
+            "biggest_gains": [(t, round(v, 3)) for t, v in sorted(gain.items(), key=lambda q: -q[1])[:12]],
+            "biggest_losses": [(t, round(v, 3)) for t, v in sorted(gain.items(), key=lambda q: q[1])[:12]],
+            "ic_current": round(float(wide.loc[:, ~wide.columns.str.endswith(".X")].corrwith(fwd_ex, axis=1, method="spearman").mean()), 4),
             "share_former_held": round(float(np.mean(dead_held)), 3), "former_held_most": top, "yearly": yearly(mean_daily)}
 
 

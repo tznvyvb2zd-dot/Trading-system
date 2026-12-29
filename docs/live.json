@@ -1,93 +1,93 @@
 {
- "as_of_utc": "2026-12-25 14:52",
- "as_of_uk": "2026-12-25 14:52",
- "date": "2026-12-25",
+ "as_of_utc": "2026-12-29 15:51",
+ "as_of_uk": "2026-12-29 15:51",
+ "date": "2026-12-29",
  "base_date": "2026-12-24",
- "portfolio_gbp": 98.7113,
- "day_change": -0.0022,
+ "portfolio_gbp": 99.3349,
+ "day_change": 0.0041,
  "benchmarks": {
   "FTSE 100 tracker": 101.8785,
-  "FTSE 250 tracker": 101.0978
+  "FTSE 250 tracker": 101.5081
  },
  "bench_day": {
   "FTSE 100 tracker": -0.0013,
-  "FTSE 250 tracker": 0.0
+  "FTSE 250 tracker": 0.0041
  },
  "holdings": {
   "TATE.L": {
-   "day": 0.0,
-   "since_entry": 0.008,
-   "value_gbp": 6.415
+   "day": 0.0018,
+   "since_entry": 0.0098,
+   "value_gbp": 6.4264
   },
   "GLEN.L": {
-   "day": -0.0071,
-   "since_entry": -0.017,
-   "value_gbp": 5.1952
+   "day": -0.0007,
+   "since_entry": -0.0107,
+   "value_gbp": 5.2285
   },
   "MNTN.L": {
-   "day": 0.0,
-   "since_entry": 0.0,
-   "value_gbp": 5.4276
+   "day": 0.0237,
+   "since_entry": 0.0237,
+   "value_gbp": 5.5562
   },
   "RIO.L": {
-   "day": 0.0,
-   "since_entry": 0.0031,
-   "value_gbp": 4.6923
+   "day": -0.003,
+   "since_entry": 0.0002,
+   "value_gbp": 4.6784
   },
   "MTO.L": {
-   "day": 0.0,
-   "since_entry": 0.0222,
-   "value_gbp": 5.7027
+   "day": -0.0009,
+   "since_entry": 0.0212,
+   "value_gbp": 5.6973
   },
   "HSBA.L": {
-   "day": -0.0005,
-   "since_entry": -0.0676,
-   "value_gbp": 7.1102
+   "day": -0.0093,
+   "since_entry": -0.0758,
+   "value_gbp": 7.0478
   },
   "HANA.L": {
-   "day": -0.0123,
-   "since_entry": -0.0062,
-   "value_gbp": 6.0973
+   "day": -0.0125,
+   "since_entry": -0.0063,
+   "value_gbp": 6.0965
   },
   "BGEO.L": {
-   "day": -0.005,
-   "since_entry": 0.1507,
-   "value_gbp": 7.8604
+   "day": 0.0029,
+   "since_entry": 0.1599,
+   "value_gbp": 7.923
   },
   "IHG.L": {
-   "day": -0.0023,
-   "since_entry": -0.0017,
-   "value_gbp": 8.9813
+   "day": -0.0078,
+   "since_entry": -0.0073,
+   "value_gbp": 8.9316
   },
   "TMPL.L": {
-   "day": 0.0,
-   "since_entry": 0.0363,
-   "value_gbp": 8.9433
+   "day": 0.0021,
+   "since_entry": 0.0385,
+   "value_gbp": 8.9621
   },
   "VTY.L": {
-   "day": 0.0,
-   "since_entry": -0.0326,
-   "value_gbp": 7.9933
+   "day": -0.0033,
+   "since_entry": -0.0357,
+   "value_gbp": 7.9672
   },
   "HBR.L": {
-   "day": -0.0054,
-   "since_entry": 0.0403,
-   "value_gbp": 8.2131
+   "day": 0.0477,
+   "since_entry": 0.0958,
+   "value_gbp": 8.6517
   },
   "HFG.L": {
-   "day": 0.0,
-   "since_entry": 0.0267,
-   "value_gbp": 7.7292
+   "day": 0.0056,
+   "since_entry": 0.0325,
+   "value_gbp": 7.7726
   },
   "HMSO.L": {
-   "day": 0.0006,
-   "since_entry": 0.0017,
-   "value_gbp": 5.7477
+   "day": 0.0034,
+   "since_entry": 0.0045,
+   "value_gbp": 5.7638
   },
   "THRL.L": {
-   "day": 0.0,
-   "since_entry": 0.0103,
-   "value_gbp": 4.242
+   "day": 0.0068,
+   "since_entry": 0.0172,
+   "value_gbp": 4.2709
   }
  },
  "priced": 15,

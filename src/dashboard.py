@@ -366,7 +366,8 @@ def _risk_html(risk, names):
                 grid += f"<td data-i='{i}' data-j='{j}'>–</td>"
             else:
                 bg, fg = _mix(c)
-                grid += f"<td data-i='{i}' data-j='{j}' style='background:{bg};color:{fg}'>{score(c)}</td>"
+                minus = " class='minus'" if c <= -0.095 else ""          # three characters need a smaller font on a phone
+                grid += f"<td{minus} data-i='{i}' data-j='{j}' style='background:{bg};color:{fg}'>{score(c)}</td>"
         grid += "</tr>"
 
     v, b = risk["var"], risk.get("bench_var")
@@ -379,7 +380,7 @@ def _risk_html(risk, names):
         return (f"<div class='tile'><div class='tile-t'>{title}</div>"
                 f"<div class='tile-v neg' data-loss='{x['var']}'>{x['var']:.1%}</div>"
                 f"<div class='tile-l'>or more lost ({x['var']:.1%}), about {freq}</div>{vs}"
-                f"<div class='tile-l risk-worst'>Worst {span} since {since}: <b data-loss='{-x['worst']}'>{-x['worst']:.1%}</b></div></div>")
+                f"<div class='tile-l'>Worst {span} since {since}: <b data-loss='{-x['worst']}'>{-x['worst']:.1%}</b></div></div>")
 
     return f"""
   <div class="card"><div class="card-h">📉 How much could I lose?</div>
@@ -786,8 +787,9 @@ text-underline-offset:3px;text-decoration-thickness:1.5px}
 .hm th[scope=col]{height:38px;vertical-align:bottom}.hm th[scope=col] span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
 .hm td{height:25px;padding:0;text-align:center;font-size:10px;border-radius:3px}.hm td[data-i]{cursor:pointer}
 .hm td.self{background:var(--line)}.hm td.on{outline:2px solid var(--text);outline-offset:-1px}
+.hm td.minus{font-size:8px;letter-spacing:-.3px}
 .hm th.on{color:var(--text);font-weight:800}
-@media(min-width:760px){.hm th,.hm td{font-size:12px}.hm td{height:30px}.hm th[scope=row],.hm tr:first-child td{width:52px}}
+@media(min-width:760px){.hm th,.hm td,.hm td.minus{font-size:12px;letter-spacing:0}.hm td{height:30px}.hm th[scope=row],.hm tr:first-child td{width:52px}}
 .hm-key{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:8px}
 .hm-key i{flex:1;max-width:110px;height:8px;border-radius:9px;background:linear-gradient(90deg,#e86928,#F3F5F9)}
 .hm-key i.up{background:linear-gradient(90deg,#F3F5F9,#1f5fc4)}
@@ -1068,7 +1070,7 @@ if (hm && D.risk) {
     'They tend to go opposite ways, so one can cushion the other.';
   const show = ev => {
     const td = ev.target.closest('td[data-i]'); if (!td) return;
-    const i = +td.dataset.i, j = +td.dataset.j, c = R.c[i][j];
+    const i = +td.dataset.i, j = +td.dataset.j, c = R.c[i][j] == null ? null : Math.round(R.c[i][j] * 100) / 100;
     hm.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
     td.classList.add('on');
     hm.rows[i + 1].cells[0].classList.add('on'); hm.rows[0].cells[j + 1].classList.add('on');

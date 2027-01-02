@@ -980,6 +980,14 @@ def main():
         results["markowitz"] = mk_summary(R, rf=RISK_FREE) if len(hold) >= 3 else None
     except Exception as e:  # noqa: BLE001
         log(f"markowitz skipped: {e}")
+    try:                                                    # risk section of the dashboard (information only)
+        from risk import summary as risk_summary
+        hold = [t for t in state["positions"] if t in close.columns]
+        results["risk"] = risk_summary(close[hold].pct_change(fill_method=None),
+                                       {t: state["positions"][t]["value_gbp"] for t in hold},
+                                       bench[BENCHMARKS["FTSE 250 tracker"]].pct_change(fill_method=None))
+    except Exception as e:  # noqa: BLE001
+        log(f"risk view skipped: {e}")
     write_json(DATA / "results.json", results)
     write_json(DOCS / "results.json", results)
     from dashboard import build_dashboard

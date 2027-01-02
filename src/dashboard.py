@@ -327,6 +327,77 @@ def _holdings_html(results, mh, names, buffer, live=None):
     return "".join(rows)
 
 
+def _mix(c):
+    """Heatmap colour for a correlation: pale = no link, blue = move together, orange = move in opposite directions."""
+    k = min(abs(c) / 0.8, 1)
+    end = (31, 95, 196) if c >= 0 else (232, 105, 40)
+    rgb = [round(a + (b - a) * k) for a, b in zip((243, 245, 249), end)]
+    return "#%02x%02x%02x" % tuple(rgb), ("#FFFFFF" if c >= 0.5 else TEXT)
+
+
+def _risk_html(risk, names):
+    """Section 5: which holdings move together, and how much could be lost on a bad day or month (see src/risk.py)."""
+    if not risk:
+        return "<p class='card muted'>Appears after the next evening update.</p>"
+    tk = risk["tickers"]
+    sh = [t.replace(".L", "") for t in tk]
+    nm = [escape(names.get(t, s)) for t, s in zip(tk, sh)]
+    pairs = sorted(((c, i, j) for i, row in enumerate(risk["corr"]) for j, c in enumerate(row) if j > i and c is not None),
+                   reverse=True)
+    avg = sum(p[0] for p in pairs) / max(len(pairs), 1)
+    if avg < 0.25:
+        head, sub = "Your stocks mostly do their own thing", "A bad day for one usually doesn't mean a bad day for all of them."
+    elif avg < 0.5:
+        head, sub = "Your stocks overlap a bit, but it's not all one bet", "They share some good and bad days, as most UK shares do."
+    else:
+        head, sub = "Your stocks tend to move as a pack", "On a bad day, expect most of them to fall together."
+    score = lambda c: f"{c * 100:.0f}"
+    top = "".join(f"<li><b>{escape(sh[i])}</b> and <b>{escape(sh[j])}</b> <span class='muted'>({nm[i]}, {nm[j]})</span>: "
+                  f"<b>{score(c)}</b></li>" for c, i, j in pairs[:3])
+    mean = lambda i: np.mean([c for j, c in enumerate(risk["corr"][i]) if j != i and c is not None] or [1.0])
+    loner = min(range(len(tk)), key=mean)
+    grid = "<tr><td></td>" + "".join(f"<th scope='col'><span>{escape(s)}</span></th>" for s in sh) + "</tr>"
+    for i, row in enumerate(risk["corr"]):
+        grid += f"<tr><th scope='row'>{escape(sh[i])}</th>"
+        for j, c in enumerate(row):
+            if i == j:
+                grid += "<td class='self'></td>"
+            elif c is None:
+                grid += f"<td data-i='{i}' data-j='{j}'>–</td>"
+            else:
+                bg, fg = _mix(c)
+                grid += f"<td data-i='{i}' data-j='{j}' style='background:{bg};color:{fg}'>{score(c)}</td>"
+        grid += "</tr>"
+
+    v, b = risk["var"], risk.get("bench_var")
+    since = pd.Timestamp(risk["var_from"]).strftime("%b %Y")
+
+    def loss(k, title, freq, span):
+        x = v[k]
+        vs = ("" if not b else f"<div class='tile-l'>Same £ in a {BENCH_NAME} fund: <b data-loss='{b[k]['var']}'>"
+                               f"{b[k]['var']:.1%}</b></div>")
+        return (f"<div class='tile'><div class='tile-t'>{title}</div>"
+                f"<div class='tile-v neg' data-loss='{x['var']}'>{x['var']:.1%}</div>"
+                f"<div class='tile-l'>or more lost ({x['var']:.1%}), about {freq}</div>{vs}"
+                f"<div class='tile-l risk-worst'>Worst {span} since {since}: <b data-loss='{-x['worst']}'>{-x['worst']:.1%}</b></div></div>")
+
+    return f"""
+  <div class="card"><div class="card-h">📉 How much could I lose?</div>
+    <div class="tiles risk-tiles">{loss('day', 'On a bad day', '1 trading day in 20', 'day')}{loss('month', 'In a bad month', '1 month in 20', 'month')}</div>
+    <p class="muted small">This is called {T('var', 'Value at Risk')}. It takes the stocks you own now, in today's amounts, and replays them through
+    real prices since {since}. It isn't a limit: on those 1-in-20 days the average loss was <b data-loss="{v['day']['beyond']}">{v['day']['beyond']:.1%}</b>,
+    and a crash could be much worse.</p></div>
+  <div class="card"><div class="card-h">🧲 Which of my stocks move together?</div>
+    <p class="risk-h"><b>{head}.</b> {sub} The average {T('corr', 'match score')} is <b>{score(avg)} out of 100</b>.</p>
+    <div class="tw"><table class="hm" id="hm" aria-label="Match score for each pair of holdings">{grid}</table></div>
+    <div class="hm-key"><span>Opposite</span><i></i><span>No link</span><i class="up"></i><span>Together</span></div>
+    <p class="hm-read" id="hmRead" aria-live="polite">👆 Tap any square to see what it means.</p>
+    <p class="small"><b>Most alike</b></p><ul class="steps">{top}</ul>
+    <p class="muted small">If two stocks score high, owning both is closer to one bigger bet than two separate ones. The one that goes its own way
+    most is <b>{escape(sh[loner])}</b> ({nm[loner]}). Scores use daily moves over the last year, and they often rise in a crash, when most shares fall together.</p></div>
+  <p class="muted small pad">This section is information only. The model doesn't use it to pick, size or sell anything.</p>"""
+
+
 def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | None = None) -> str:
     """`nav` is the daily record (closes only). `live` (from intraday.py) adds today-so-far prices on top of it for
     section 1 and the holdings; the report card (section 2) always uses the daily closes."""
@@ -362,6 +433,9 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
                                         if x["t"] == h["ticker"]), 0.30)} for h in results["holdings"]]},
         "mh": {"gap": mh["gap_series"], "te": mh["te"], "years": mh["years"], "ym": mh["yr_model"], "yf": mh["yr_f100"]},
         "buffer": buffer,
+        "risk": None if not results.get("risk") else {
+            "t": [t.replace(".L", "") for t in results["risk"]["tickers"]],
+            "n": [names.get(t, "") for t in results["risk"]["tickers"]], "c": results["risk"]["corr"]},
     }
     data_json = json.dumps(data).replace("</", "<\\/")
 
@@ -484,7 +558,7 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
 <div class="sub">FTSE 350 stock picker</div><div class="stamp">{stamp}</div></div>
 <button type="button" class="help" data-g="howitworks" aria-label="How this works">?</button></div>
 <nav class="jump" id="jump">
-  <a href="#you">💷 Me</a><a href="#model">🩺 Model</a><a href="#today">📅 Today</a><a href="#own">📊 Holdings</a>
+  <a href="#you">💷 Me</a><a href="#model">🩺 Model</a><a href="#today">📅 Today</a><a href="#own">📊 Holdings</a><a href="#risk">🎢 Risk</a>
   <a href="#record">🧪 Track record</a><a href="#tools">🧮 Tools</a></nav></header>
 <main>
 <div class="card welcome" id="welcome"><button type="button" class="x" id="welcomeX" aria-label="Dismiss">✕</button>
@@ -552,12 +626,18 @@ def build_dashboard(results: dict, bt: dict, nav: pd.DataFrame, live: dict | Non
     model's {T('smoothed', '10-day average')} estimate that the stock beats the typical FTSE 350 stock next month.</p>{watch}</details>
 </section>
 
-<details id="record" class="sec fold-sec"><summary class="sec-h"><span class="num">5</span><div><h2>Track record <span class="chev">▾</span></h2>
+<section id="risk" class="sec">
+  <div class="sec-h"><span class="num">5</span><div><h2>How risky is it?</h2>
+    <p>What a bad day or month could cost you, and whether your stocks are really separate bets.</p></div></div>
+  {_risk_html(results.get("risk"), names)}
+</section>
+
+<details id="record" class="sec fold-sec"><summary class="sec-h"><span class="num">6</span><div><h2>Track record <span class="chev">▾</span></h2>
     <p>How the same rules would have done since 2012 on real prices, after costs. Tap to open.</p></div></summary>
   {bt_html or "<p class='muted'>Appears after the next full backtest.</p>"}
 </details>
 
-<details id="tools" class="sec fold-sec"><summary class="sec-h"><span class="num">6</span><div><h2>Learning tools <span class="chev">▾</span></h2>
+<details id="tools" class="sec fold-sec"><summary class="sec-h"><span class="num">7</span><div><h2>Learning tools <span class="chev">▾</span></h2>
     <p>Two calculators for learning finance ideas. They don't change the model's picks. Tap to open.</p></div></summary>
   <div class="card"><div class="card-h">📐 {T('frontier', 'Efficient frontier')} · your 15 holdings</div>
     <p class="muted small">Could mixing your 15 stocks in different amounts give the same return with less risk? Each dot is one stock;
@@ -697,6 +777,21 @@ text-underline-offset:3px;text-decoration-thickness:1.5px}
 .meter div{height:100%;border-radius:99px}.meter i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);opacity:.7}
 .meter div.b-top{background:var(--pos)}.meter div.b-mid{background:var(--warn)}.meter div.b-out{background:var(--neg)}
 .meter-l{display:flex;justify-content:space-between}
+/* risk */
+.risk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}.risk-tiles .tile-l{margin-top:4px}.risk-tiles .tile-l b{color:var(--text)}
+.risk-h{font-size:14px;line-height:1.55;margin:0 0 10px}
+.hm{border-collapse:separate;border-spacing:1px;width:100%;max-width:640px;table-layout:fixed;font-variant-numeric:tabular-nums}
+.hm th{font-size:10px;font-weight:600;color:var(--muted);padding:0}
+.hm th[scope=row],.hm tr:first-child td{width:38px}.hm th[scope=row]{text-align:left}
+.hm th[scope=col]{height:38px;vertical-align:bottom}.hm th[scope=col] span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.hm td{height:25px;padding:0;text-align:center;font-size:10px;border-radius:3px}.hm td[data-i]{cursor:pointer}
+.hm td.self{background:var(--line)}.hm td.on{outline:2px solid var(--text);outline-offset:-1px}
+.hm th.on{color:var(--text);font-weight:800}
+@media(min-width:760px){.hm th,.hm td{font-size:12px}.hm td{height:30px}.hm th[scope=row],.hm tr:first-child td{width:52px}}
+.hm-key{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:8px}
+.hm-key i{flex:1;max-width:110px;height:8px;border-radius:9px;background:linear-gradient(90deg,#e86928,#F3F5F9)}
+.hm-key i.up{background:linear-gradient(90deg,#F3F5F9,#1f5fc4)}
+.hm-read{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;min-height:62px;margin:10px 0}
 .seg{display:inline-flex;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;margin:6px 6px 0}
 .seg button{background:none;border:0;color:var(--muted);font:600 12px Inter,system-ui,sans-serif;padding:6px 10px;border-radius:9px;cursor:pointer}
 .seg button.on{background:rgba(79,140,255,.18);color:var(--text)}
@@ -788,6 +883,16 @@ const GLOSS = {
   <p>Numbers barely above 0.5 are normal: no one can predict shares with confidence. What matters is that the top-scored stocks do better on average.</p>`],
  smoothed:['10-day average', `<p>Scores and ranks are averaged over the last 10 trading days so one odd day doesn't trigger a sale. It stops the model
   over-reacting and running up stamp duty.</p>`],
+ var:['Value at Risk', `<p>A simple answer to "how bad is a bad day?". It's the loss you'd expect to reach or pass about <b>1 day in 20</b>, so
+  roughly once a month. On the other 19 days you lose less than that, or gain.</p>
+  <p class="eg">Example: a bad-day figure of £1 means that on about 1 trading day in 20 you'd lose £1 or more.</p>
+  <p>It's worked out by replaying the stocks you own now through real past prices. The past isn't a promise, and it says nothing about how bad the
+  <b>worst</b> days get, so treat it as a feel for normal bumps, not a safety limit.</p>
+  <p>The stocks were picked partly because they'd been doing well, so their past can look a little kinder than their future.</p>`],
+ corr:['Match score (correlation)', `<p>How closely two stocks have moved together, day by day, over the last year.</p>
+  <ul><li><b>100</b>: always up and down together.</li><li><b>0</b>: no link at all.</li><li><b>Below 0</b>: one tends to rise when the other falls.</li></ul>
+  <p class="eg">Two miners often score high, because the same metal prices move both.</p>
+  <p>Finance calls this <b>correlation</b> and writes it from −1 to 1, so 60 here is 0.60. Lower scores mean your eggs are in more separate baskets.</p>`],
  frontier:['Efficient frontier', `<p>From investing theory (Harry Markowitz, 1952): for any level of risk there's a best mix of your stocks that gives the
   most return. Plot those best mixes and you get a curve: the frontier.</p><p>Mixes below the curve are wasting risk. It relies on past returns, which are a poor guide to the future.</p>`],
  minvol:['Minimum volatility', `<p>The mix of your stocks with the smallest swings, ignoring return. It leans towards calmer, less correlated stocks.</p>`],
@@ -908,6 +1013,7 @@ function render(cfg){
     D.holdings.map(h => { const v = value*h.w; return `<tr><td><b>${esc(h.t)}</b> <span class="muted small">${esc((h.n||'').slice(0,22))}</span></td><td>${gbp(v)}</td><td>${h.px ? (v/h.px).toFixed(4) : '–'}</td><td>#${h.r}</td></tr>`; }).join('') +
     `</tbody></table></div>` : `<p class="muted">No holdings yet: the first picks arrive at tonight's run.</p>`;
 
+  document.querySelectorAll('[data-loss]').forEach(el => { el.textContent = gbp(value * +el.dataset.loss); });
   const k = D.paper ? value / D.paper : 0;
   document.getElementById('todayTrades').innerHTML = D.trades.length
     ? `<div class='tw'><table class='tbl'><thead><tr><th>Stock</th><th>Do this</th><th>Your £</th><th>Why</th></tr></thead><tbody>` +
@@ -949,6 +1055,28 @@ if (window.Plotly && M && M.years.length) {
     LAYOUT('Backtest: each year, model minus FTSE 250', {height:280, hovermode:'closest', showlegend:false,
       xaxis:{type:'category', gridcolor:C.line, linecolor:C.line}, yaxis:{ticksuffix:'%', gridcolor:C.line, zerolinecolor:'#9aa3b2'}}),
     {displayModeBar:false, responsive:true});
+}
+// ---------------- 5 · risk: tap (or hover) a heatmap square for a plain-English sentence
+const hm = document.getElementById('hm');
+if (hm && D.risk) {
+  const R = D.risk, full = i => `<b>${esc(R.t[i])}</b>` + (R.n[i] ? ` (${esc(R.n[i])})` : '');
+  const say = c => c == null ? 'There isn\'t enough shared history to compare them yet.' :
+    c >= 0.6 ? 'They usually move together, so owning both is a lot like one bigger bet.' :
+    c >= 0.3 ? 'They often share good and bad days, but not always.' :
+    c >= 0.1 ? 'There\'s only a loose link, so they\'re mostly separate bets.' :
+    c > -0.1 ? 'There\'s almost no link, so they\'re separate bets.' :
+    'They tend to go opposite ways, so one can cushion the other.';
+  const show = ev => {
+    const td = ev.target.closest('td[data-i]'); if (!td) return;
+    const i = +td.dataset.i, j = +td.dataset.j, c = R.c[i][j];
+    hm.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+    td.classList.add('on');
+    hm.rows[i + 1].cells[0].classList.add('on'); hm.rows[0].cells[j + 1].classList.add('on');
+    document.getElementById('hmRead').innerHTML = `${full(i)} and ${full(j)}` +
+      (c == null ? '. ' : `: <b>${Math.round(c * 100)} out of 100</b>. `) + say(c);
+  };
+  hm.addEventListener('click', show);
+  hm.addEventListener('pointerover', ev => { if (ev.pointerType === 'mouse') show(ev); });
 }
 // make sure every chart fits its card once fonts and layout have settled
 const fit = () => window.Plotly && document.querySelectorAll('.js-plotly-plot').forEach(p => p.offsetParent && Plotly.Plots.resize(p));

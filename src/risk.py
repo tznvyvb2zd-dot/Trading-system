@@ -1,6 +1,7 @@
 """Risk view of the current holdings, for the dashboard only: it never feeds into picks, sizes or trades.
 
-* Correlation: how closely each pair of holdings has moved together, day by day, over the last year.
+* Correlation: how closely each pair of holdings has moved together, day by day, over the last year. Rank (Spearman)
+  correlation, because one freak day (Vistry really fell 75% on 30 Nov 2026) would otherwise swamp a stock's whole year.
 * Value at Risk (historical simulation): hold today's mix through each past day (and each 21-day stretch) of up to
   five years and read off the loss that was reached or passed 1 time in 20. No bell-curve assumption.
 """
@@ -45,7 +46,7 @@ def summary(returns, values, bench=None):
     """returns: daily returns (rows = days, columns = holdings). values: {ticker: £ held}. bench: daily returns of the
     main benchmark, measured over the same days for comparison."""
     recent = returns.iloc[-CORR_DAYS:]
-    corr = recent.corr(min_periods=MIN_DAYS)
+    corr = recent.corr(method="spearman", min_periods=MIN_DAYS)
     order = alike_order(corr)
     corr = corr.loc[order, order]
     daily = portfolio_returns(returns.iloc[-VAR_DAYS:], values)
